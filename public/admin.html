@@ -4,318 +4,57 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Outreach Studio · AI outreach workspace</title>
-<style>
-  :root {
-    --bg: #090f1b; --panel: #101a2c; --panel-2: #162440; --line: #263754;
-    --text: #e8eff9; --muted: #91a2bd; --accent: #43e7a3; --accent-2: #74f0bb;
-    --warn: #f4b74a; --bad: #ff6e6e; --info: #72b7ff;
-    --rail: 244px;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  button { font: inherit; cursor: pointer; border: 1px solid var(--line);
-    background: var(--panel-2); color: var(--text); border-radius: 8px; padding: 6px 12px; }
-  button:hover { border-color: var(--accent); }
-  button:active { transform: translateY(1px); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #04110b; font-weight: 600; }
-  button.danger { border-color: #7f1d1d; color: #fca5a5; }
-  button:disabled { opacity: .5; cursor: wait; }
-  .spinner { width: 13px; height: 13px; display: inline-block; border: 2px solid currentColor;
-    border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  input, select, textarea { font: inherit; background: var(--panel-2); color: var(--text);
-    border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
-  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
-  textarea { width: 100%; resize: vertical; }
-  .hidden { display: none !important; }
-  .muted { color: var(--muted); }
-  .small { font-size: 12px; }
-
-  /* Login */
-  #login { min-height: 100dvh; display: flex; align-items: center; justify-content: center; }
-  #login form { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-    padding: 28px; width: min(92vw, 380px); display: flex; flex-direction: column; gap: 12px; }
-  #login h1 { margin: 0 0 4px; font-size: 18px; }
-
-  /* Layout */
-  #app { min-height: 100dvh; }
-  #app > header { position: fixed; inset: 0 auto 0 0; z-index: 5; width: var(--rail);
-    display: flex; flex-direction: column; padding: 24px 16px 18px; border-right: 1px solid var(--line);
-    background: linear-gradient(180deg, #0f1a2d 0%, #0c1526 100%); }
-  .head-row { display: flex; flex-direction: column; align-items: stretch; gap: 0; flex: 0; }
-  header h1 { font-size: 19px; letter-spacing: -.02em; margin: 0 6px 4px; }
-  header h1 span { color: var(--accent); }
-  #stats { display: grid; gap: 7px; margin: 22px 0 0; }
-  .stat { background: rgba(22,36,64,.62); border: 1px solid var(--line); border-radius: 9px;
-    padding: 8px 10px; font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
-  .stat b { color: var(--text); font-size: 12px; }
-  .stat.warn { border-color: rgba(244,183,74,.75); color: var(--warn); background: rgba(86,57,13,.2); }
-  nav { display: flex; flex-direction: column; gap: 4px; margin-top: 26px; }
-  nav button { border: 1px solid transparent; background: transparent; color: var(--muted); border-radius: 9px;
-    padding: 10px 11px; text-align: left; display: flex; align-items: center; gap: 10px; }
-  nav button::before { width: 18px; text-align: center; color: #6f83a3; font-size: 14px; }
-  nav button[data-tab="pipeline"]::before { content: "⌂"; }
-  nav button[data-tab="campaigns"]::before { content: "◫"; }
-  nav button[data-tab="drafts"]::before { content: "✎"; }
-  nav button[data-tab="queue"]::before { content: "↗"; }
-  nav button[data-tab="sent"]::before { content: "✓"; }
-  nav button[data-tab="replies"]::before { content: "◌"; }
-  nav button[data-tab="suppression"]::before { content: "⊘"; }
-  nav button[data-tab="add"]::before { content: "+"; }
-  nav button[data-tab="settings"]::before { content: "⚙"; }
-  nav button:hover { border-color: var(--line); background: rgba(30,51,83,.55); }
-  nav button.active { color: var(--text); border-color: rgba(67,231,163,.28); background: rgba(67,231,163,.1); }
-  nav button.active::before { color: var(--accent); }
-  #logout { margin: auto 0 0; width: 100%; text-align: left; }
-  main { padding: 34px 42px 88px; max-width: 1440px; margin: 0 0 0 var(--rail); }
-  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 13px;
-    padding: 15px 17px; margin-bottom: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.08); }
-
-  /* Tables */
-  table { width: 100%; border-collapse: collapse; background: var(--panel);
-    border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
-  th { color: var(--muted); font-weight: 500; font-size: 12px; background: var(--panel-2); }
-  tbody tr { cursor: pointer; }
-  tbody tr:hover { background: var(--panel-2); }
-  .table-wrap { overflow-x: auto; border-radius: 12px; }
-
-  /* Chips */
-  .chip { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11px;
-    border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
-  .st-new { color: var(--info); border-color: var(--info); }
-  .st-scored, .st-drafted { color: var(--accent-2); border-color: var(--accent-2); }
-  .st-approved, .st-queued, .st-sending, .st-needs_review { color: var(--warn); border-color: var(--warn); }
-  .st-sent { color: var(--text); }
-  .st-replied_positive, .st-meeting_requested, .st-asked_for_more_info, .st-referred,
-  .cl-positive_interest, .cl-meeting_request, .cl-asks_for_more_info, .cl-referral_to_colleague
-    { color: var(--accent); border-color: var(--accent); font-weight: 600; }
-  .st-suppressed, .st-not_interested, .st-failed, .st-rejected,
-  .cl-remove_me, .cl-not_interested, .cl-bounce_or_auto_reply { color: var(--bad); border-color: var(--bad); }
-  .st-send_unknown { color: var(--warn); border-color: var(--warn); font-weight: 700; }
-  .cl-not_now, .cl-out_of_office, .cl-unclear { color: var(--muted); }
-
-  /* Drawer & modal */
-  .overlay { position: fixed; inset: 0; background: rgba(3,7,15,.6); z-index: 8; }
-  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(96vw, 560px);
-    background: var(--panel); border-left: 1px solid var(--line); z-index: 9;
-    overflow-y: auto; padding: 18px 20px; }
-  .modal { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; }
-  .modal-box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-    width: min(96vw, 1100px); max-height: 94dvh; overflow-y: auto; padding: 20px; }
-  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .grow { flex: 1; }
-  .kv { display: grid; grid-template-columns: 130px 1fr; gap: 4px 10px; margin: 10px 0; }
-  .kv div:nth-child(odd) { color: var(--muted); font-size: 12px; padding-top: 2px; }
-  pre { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
-    padding: 10px 12px; white-space: pre-wrap; word-break: break-word; font: 13px/1.55 ui-monospace, Consolas, monospace; }
-  .timeline { border-left: 2px solid var(--line); margin: 8px 0 8px 6px; padding-left: 14px; }
-  .timeline > div { margin-bottom: 6px; font-size: 12px; }
-  h2 { font-size: 15px; margin: 18px 0 8px; }
-  h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-
-  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
-    background: var(--panel-2); border: 1px solid var(--accent); color: var(--text);
-    padding: 9px 16px; border-radius: 10px; z-index: 20; transition: opacity .3s; opacity: 0; pointer-events: none; }
-  #toast.bad { border-color: var(--bad); }
-  #toast.show { opacity: 1; }
-  .empty { color: var(--muted); text-align: center; padding: 32px 0; }
-  .page-intro { display: flex; align-items: flex-end; gap: 18px; margin-bottom: 22px; }
-  .page-intro h2 { font-size: 27px; letter-spacing: -.035em; margin: 2px 0 4px; }
-  .page-intro p { margin: 0; max-width: 650px; color: var(--muted); }
-  .eyebrow { color: var(--accent); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .11em; }
-  .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; margin-bottom: 15px; }
-  .metric { position: relative; overflow: hidden; background: linear-gradient(145deg, #121f35, #10192b); border: 1px solid var(--line); border-radius: 13px; padding: 16px 17px; min-height: 94px; }
-  .metric::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: rgba(114,183,255,.25); }
-  .metric b { display: block; font-size: 28px; line-height: 1.05; margin: 6px 0 3px; letter-spacing: -.03em; }
-  .metric.alert { border-color: rgba(244,183,74,.72); background: linear-gradient(145deg, #241d12, #171721); }
-  .metric.alert::after { background: var(--warn); }
-  .metric:nth-child(2)::after { background: var(--accent); }
-  .metric:nth-child(4)::after { background: #a78bfa; }
-  .attention-card { border-color: rgba(244,183,74,.4); background: linear-gradient(145deg, #171b27, #131a29); }
-  .attention-card > .row:first-child { margin-bottom: 3px; }
-  .attention-title { font-size: 15px; letter-spacing: -.01em; }
-  .attention-subtitle { margin: 0 0 9px; color: var(--muted); font-size: 12px; }
-  .attention-clear { padding: 15px 17px; }
-  .status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(67,231,163,.12); }
-  .overview-toolbar { padding: 11px 12px; border: 1px solid var(--line); border-radius: 11px; background: rgba(16,26,44,.7); }
-  .action-cell { display: flex; gap: 6px; flex-wrap: wrap; }
-  .reason { color: var(--muted); max-width: 360px; }
-  .status-banner { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; margin-bottom: 10px; }
-  .status-banner.warn { border-color: var(--warn); background: rgba(245,158,11,.08); }
-  .status-banner.good { border-color: var(--accent); background: rgba(16,185,129,.08); }
-  .feedback { min-height: 21px; margin: 8px 0 0; color: var(--info); }
-  .feedback.success { color: var(--accent-2); }
-  .feedback.bad, .warning { color: var(--warn); }
-  .warning { border-left: 3px solid var(--warn); padding: 7px 10px; background: rgba(245,158,11,.08); }
-  .review-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, .8fr); gap: 18px; }
-  .strategy-panel { border-left: 1px solid var(--line); padding-left: 18px; }
-  .email-preview { min-height: 260px; padding: 18px; background: #f8fafc; color: #172033;
-    border-color: #d7deea; font: 14px/1.65 Arial, Helvetica, sans-serif; }
-  .quality-pass { color: var(--accent-2); }
-  .warning-list { margin: 8px 0; padding-left: 20px; color: var(--warn); }
-  .warning-list li + li { margin-top: 4px; }
-  .button-stack { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-  .signature-frame { width: 100%; height: 190px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-  .grid.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .grid label, #onboarding label { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 12px; }
-  .grid input, .grid textarea, #onboarding input, #onboarding textarea { width: 100%; }
-  .setup-steps { display: flex; gap: 6px; margin: 16px 0; }
-  .setup-steps span { flex: 1; height: 4px; border-radius: 999px; background: var(--line); }
-  .setup-steps span.active { background: var(--accent); }
-  #onboarding .wizard-page { display: grid; gap: 13px; }
-  #onboarding .wizard-page.hidden { display: none; }
-  @media (max-width: 600px) { .grid.two { grid-template-columns: 1fr; } }
-  @media (max-width: 980px) {
-    :root { --rail: 212px; }
-    main { padding-inline: 28px; }
-  }
-  @media (max-width: 760px) {
-    #app > header { position: sticky; inset: auto; width: auto; display: block; padding: 14px 14px 0;
-      border-right: 0; border-bottom: 1px solid var(--line); }
-    .head-row { display: block; }
-    header h1 { margin: 0 0 12px; }
-    #stats { display: flex; gap: 6px; margin: 0 0 11px; overflow-x: auto; }
-    .stat { min-width: 128px; }
-    nav { flex-direction: row; gap: 2px; margin-top: 0; overflow-x: auto; padding-bottom: 0; }
-    nav button { flex: 0 0 auto; border-radius: 8px 8px 0 0; padding: 8px 11px; }
-    nav button::before { display: none; }
-    #logout { position: absolute; right: 14px; top: 14px; width: auto; }
-    main { margin-left: 0; padding: 24px 14px 72px; }
-    .page-intro { align-items: flex-start; flex-direction: column; gap: 10px; }
-    .review-grid { grid-template-columns: 1fr; }
-    .strategy-panel { border-left: 0; border-top: 1px solid var(--line); padding: 14px 0 0; }
-    .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .grid.two { grid-template-columns: 1fr; }
-    th, td { padding: 8px; }
-  }
-
-  /* 2026 interface refresh: quiet hierarchy, clearer controls, stronger accessibility. */
-  :root {
-    --bg: #0c1118; --panel: #121922; --panel-2: #18222e; --line: #293542;
-    --text: #edf2f5; --muted: #91a0ae; --accent: #54c6a0; --accent-2: #7dd6b8;
-    --warn: #e8b35c; --bad: #ef8585; --info: #7fb5db; --rail: 256px;
-  }
-  html { background: var(--bg); scroll-behavior: smooth; }
-  body { font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif; letter-spacing: -.006em; }
-  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .14;
-    background-image: radial-gradient(rgba(255,255,255,.24) .55px, transparent .55px);
-    background-size: 5px 5px; }
-  button, input, select, textarea { min-height: 40px; }
-  button { padding: 8px 13px; border-radius: 10px; font-weight: 600;
-    transition: border-color .2s ease, background-color .2s ease, color .2s ease, transform .15s ease; }
-  button:hover { background: #202d3b; border-color: #506477; }
-  button:active { transform: translateY(1px) scale(.99); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #071510; }
-  button.primary:hover { background: #6fd1af; border-color: #6fd1af; }
-  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
-    outline: 3px solid rgba(84,198,160,.3); outline-offset: 2px; }
-  input, select, textarea { padding: 9px 11px; border-radius: 10px; transition: border-color .2s ease, box-shadow .2s ease; }
-  input:hover, select:hover, textarea:hover { border-color: #405367; }
-  input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(84,198,160,.1); }
-  #app > header { padding: 28px 18px 20px; background: #0f161f; }
-  header h1 { font-size: 21px; margin-inline: 10px; letter-spacing: -.04em; }
-  #stats { padding: 0 10px; gap: 0; }
-  .stat { padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
-  nav { gap: 2px; margin-top: 24px; }
-  nav button { position: relative; min-height: 42px; padding: 10px 12px; border: 0; }
-  nav button::before { content: "" !important; width: 4px; height: 4px; border-radius: 50%; background: #647587; }
-  nav button:hover { border-color: transparent; background: #17212c; }
-  nav button.active { background: #1a282d; color: #f6fbf9; }
-  nav button.active::before { background: var(--accent); box-shadow: 0 0 0 4px rgba(84,198,160,.1); }
-  #logout { color: var(--muted); background: transparent; }
-  main { padding: 46px 52px 96px; max-width: 1460px; }
-  .page-intro { align-items: flex-start; justify-content: space-between; margin-bottom: 30px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
-  .page-intro h2 { font-size: clamp(28px, 3vw, 38px); line-height: 1.08; margin: 5px 0 8px; }
-  .eyebrow { color: var(--accent); letter-spacing: .14em; }
-  .card { border-radius: 14px; box-shadow: none; padding: 18px 20px; }
-  .metric-grid { grid-template-columns: 1.45fr repeat(3, 1fr); gap: 0; border-block: 1px solid var(--line); margin-bottom: 24px; }
-  .metric { min-height: 110px; border: 0; border-right: 1px solid var(--line); border-radius: 0; padding: 20px 22px; background: transparent; }
-  .metric:last-child { border-right: 0; }
-  .metric::after { display: none; }
-  .metric b { font: 600 32px/1 "SFMono-Regular", Consolas, monospace; letter-spacing: -.06em; }
-  .metric.alert { border-color: var(--line); background: rgba(232,179,92,.045); }
-  table { border-radius: 14px; }
-  th { padding-block: 12px; text-transform: uppercase; letter-spacing: .08em; font-size: 10px; }
-  td { padding-block: 12px; }
-  tbody tr { transition: background-color .16s ease; }
-  .chip { padding: 3px 9px; background: rgba(255,255,255,.025); }
-  .overlay { backdrop-filter: blur(4px); }
-  .drawer, .modal-box { box-shadow: -24px 0 70px rgba(2,7,12,.35); }
-  .empty { padding: 54px 20px; border: 1px dashed #334353; border-radius: 14px; }
-  .spinner { border-radius: 4px; animation: load-pulse 1s ease-in-out infinite alternate; }
-  @keyframes load-pulse { to { opacity: .35; transform: scaleX(1.7); } }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
-  @media (max-width: 980px) { main { padding-inline: 30px; } }
-  @media (max-width: 760px) {
-    body::before { display: none; }
-    #app > header { padding: 14px 14px 0; }
-    header h1 { margin-inline: 0; }
-    #stats { padding: 0; }
-    nav button { min-height: 40px; }
-    nav button::before { display: none; }
-    main { padding: 28px 16px 72px; }
-    .page-intro { gap: 14px; margin-bottom: 22px; }
-    .page-intro h2 { font-size: 30px; }
-    .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .metric { min-height: 92px; padding: 16px; border-bottom: 1px solid var(--line); }
-    .metric:nth-child(2) { border-right: 0; }
-    .metric:nth-child(n+3) { border-bottom: 0; }
-    .toolbar > input, .toolbar > select { flex: 1 1 150px; min-width: 0; }
-  }
-  @media (max-width: 430px) {
-    #stats { display: none; }
-    .metric-grid { grid-template-columns: 1fr 1fr; }
-    .metric b { font-size: 26px; }
-    .card { padding: 16px; }
-    .modal-box { width: calc(100vw - 16px); padding: 16px; }
-  }
-</style>
+<title>Openreach · Covera Tech Limited</title>
+<link rel="icon" href="/assets/mark.svg">
+<link rel="preload" href="/assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/studio.css">
 </head>
 <body>
 
 <div id="login" class="hidden">
   <form id="login-form">
-    <h1>Outreach <span style="color:var(--accent)">Studio</span></h1>
-    <p class="muted small" style="margin:0">Enter the 6-digit PIN to open the dashboard.</p>
+    <div class="brand"><img src="/assets/mark.svg" width="32" height="32" alt="">Openreach</div><h1>Open your workspace</h1>
+    <label for="login-token">Dashboard PIN</label>
     <input id="login-token" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="6-digit PIN" autocomplete="one-time-code" required>
-    <button class="primary" type="submit">Open dashboard</button>
+    <button class="primary" type="submit">Sign in</button><a href="/admin?demo">Explore the Covera demo</a>
     <p id="login-error" class="small hidden" style="color:var(--bad);margin:0"></p>
   </form>
 </div>
 
 <div id="app" class="hidden">
-  <header>
-    <div class="head-row">
-      <h1>Outreach <span>Studio</span></h1>
-      <span id="demo-badge" class="chip st-needs_review hidden" style="width:max-content">Demo · sending disabled</span>
-      <div id="stats"></div>
-    </div>
-    <nav id="tabs">
-      <button data-tab="pipeline" class="active">Overview</button>
-      <button data-tab="campaigns">Campaigns</button>
-      <button data-tab="drafts">Drafts</button>
-      <button data-tab="queue">Queue</button>
-      <button data-tab="sent">Sent</button>
-      <button data-tab="replies">Replies</button>
-      <button data-tab="suppression">Suppression</button>
-      <button data-tab="add">Add lead</button>
-      <button data-tab="settings">Settings</button>
-    </nav>
-    <button id="logout" class="small" title="Forget the dashboard PIN on this browser">Lock</button>
+  <header id="sidebar"><div class="brand"><img src="/assets/mark.svg" width="32" height="32" alt="">Openreach</div>
+    <nav id="tabs" aria-label="Workspace"><button data-tab="pipeline"><i data-icon="layout-dashboard"></i>Overview<span id="count-pipeline"></span></button>
+<button data-tab="leads"><i data-icon="users"></i>Leads<span id="count-leads"></span></button>
+<button data-tab="campaigns"><i data-icon="send"></i>Campaigns<span id="count-campaigns"></span></button>
+<button data-tab="auto"><i data-icon="zap"></i>Autopilot<span id="count-auto"></span></button>
+<div class="nav-divider"></div><button data-tab="replies"><i data-icon="inbox"></i>Replies<span id="count-replies"></span></button>
+<button data-tab="drafts"><i data-icon="file-pen-line"></i>Drafts<span id="count-drafts"></span></button>
+<button data-tab="queue"><i data-icon="clock-3"></i>Send queue<span id="count-queue"></span></button>
+<button data-tab="sent"><i data-icon="check-check"></i>Sent<span id="count-sent"></span></button>
+<div class="nav-divider"></div><button data-tab="suppression"><i data-icon="ban"></i>Do not contact<span id="count-suppression"></span></button>
+<button data-tab="settings"><i data-icon="settings"></i>Settings<span id="count-settings"></span></button>
+</nav>
+    <div id="stats"></div>
+    <button id="logout"><i data-icon="log-out"></i><span>Lock workspace</span></button>
   </header>
+  <div id="shade" hidden></div>
+  <div class="topbar">
+    <button class="icon-only" id="menu" aria-label="Toggle navigation" aria-expanded="false"><i data-icon="menu"></i></button>
+    <div class="workspace"><span class="monogram">C</span><strong id="company">Covera Tech Limited</strong></div>
+    <div class="grow"></div><span id="demo-badge" class="chip hidden">Sending disabled</span>
+    <span id="mode"></span>
+    <button class="icon-only" id="quick-search" aria-label="Search leads" title="Search leads"><i data-icon="search"></i></button>
+    <button class="avatar" id="account" aria-label="Workspace settings">CT</button>
+  </div>
   <div id="onboarding" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
     <div class="modal-box" style="max-width:760px">
-      <div class="row"><div class="grow"><div class="eyebrow">First-time setup</div><h2 id="onboarding-title" style="font-size:24px;margin:5px 0">Welcome to Outreach Studio</h2></div><span id="onboarding-step-count" class="chip">Step 1 of 4</span></div>
+      <div class="row"><div class="grow"><h2 id="onboarding-title" style="font-size:24px;margin:5px 0">Welcome to Openreach</h2></div><span id="onboarding-step-count" class="chip">Step 1 of 4</span></div>
       <div class="setup-steps" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-      <p id="onboarding-copy" class="muted" style="margin:0 0 14px">Start with a fictional example or configure your own business. Demo mode can generate drafts but never send.</p>
+      <p id="onboarding-copy" class="muted" style="margin:0 0 14px">Try the interactive demo or review your prefilled business details.</p>
       <p id="onboarding-feedback" class="feedback" aria-live="polite"></p>
       <section id="onboarding-page-1" class="wizard-page">
-        <div class="card" style="margin:0"><b>Try the safe demo</b><p class="muted small" style="margin:6px 0 0">Loads a fictional software and visual-design studio plus sample leads. Nothing can be sent while Demo mode is on.</p><div class="row" style="margin-top:10px"><button id="onboarding-demo" class="primary">Explore the demo</button></div></div>
-        <div class="card" style="margin:0"><b>Set up your business</b><p class="muted small" style="margin:6px 0 0">Add your business details, audience, offer, and Zoho-approved sender. You can edit everything later in Settings.</p><div class="row" style="margin-top:10px"><button id="onboarding-real" class="primary">Set up my business</button></div></div>
+        <div class="card" style="margin:0"><b>Try the safe demo</b><p class="muted small" style="margin:6px 0 0">Explore Covera with sample companies, messages and replies. The demo resets on refresh.</p><div class="row" style="margin-top:10px"><button id="onboarding-demo" class="primary">Explore the demo</button></div></div>
+        <div class="card" style="margin:0"><b>Set up your business</b><p class="muted small" style="margin:6px 0 0">Add your business details, audience, offer, and Zoho-approved sender. You can edit everything later in Settings.</p><div class="row" style="margin-top:10px"><button id="onboarding-real" class="primary">Set up Covera</button></div></div>
       </section>
       <section id="onboarding-page-2" class="wizard-page hidden">
         <div class="grid two">
@@ -359,16 +98,26 @@
     </div>
   </div>
   <main>
+    <div class="page-head"><h1 id="page-title">Overview</h1><div id="actions"></div></div>
     <section id="tab-pipeline">
-      <div class="page-intro">
-        <div>
-          <div class="eyebrow">Overview · command center</div>
-          <h2>What needs your attention?</h2>
-          <p>See today’s send capacity, queue health, and replies needing a human decision. Every item below includes a reason and a next action.</p>
+      <div id="overview-summary" aria-live="polite"></div>
+      <div class="split">
+        <div class="surface activity">
+          <div class="row"><h2 class="grow">Outreach activity</h2><div class="range"><i data-icon="calendar-days"></i><select id="period" aria-label="Activity period"><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option></select></div></div>
+          <div id="legend"></div><div id="chart"></div>
         </div>
+        <div id="pilot"></div>
       </div>
-      <div id="overview-summary" class="metric-grid" aria-live="polite"></div>
       <div id="overview-attention"></div>
+      <div class="surface overview-list">
+        <div class="row"><h2 class="grow">Campaigns</h2><button class="plain" id="see-all">View all <i data-icon="arrow-right"></i></button></div>
+        <div class="table-wrap" id="recent"></div>
+      </div>
+    </section>
+    <section id="tab-auto" class="hidden">
+      <div id="auto-content"></div>
+    </section>
+    <section id="tab-leads" class="hidden">
       <div class="toolbar overview-toolbar">
         <select id="f-status">
           <option value="">All statuses</option>
@@ -398,7 +147,7 @@
 
     <section id="tab-drafts" class="hidden">
       <div class="toolbar">
-        <span class="muted">Every email is reviewed here before it can be sent.</span>
+        <span class="muted">Check drafts, edit the copy and approve individual messages or a batch.</span>
         <button id="drafts-refresh" style="margin-left:auto">Refresh</button>
       </div>
       <div class="card" style="margin-top:10px">
@@ -406,6 +155,7 @@
           <input id="draft-filter-company" placeholder="Filter company">
           <input id="draft-filter-industry" placeholder="Filter industry">
           <select id="draft-view" aria-label="Draft list view"><option value="review">Drafts to review</option><option value="sent">Sent list</option></select>
+          </div><details><summary>Dates, segments and scheduling</summary><div class="toolbar">
           <input id="draft-date-from" type="date" aria-label="Generated from" title="Generated from">
           <input id="draft-date-to" type="date" aria-label="Generated to" title="Generated to">
           <select id="draft-date-sort" aria-label="Sort by generated date"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select>
@@ -419,6 +169,7 @@
           <label class="muted small">Queue plan <select id="draft-queue-plan"><option value="10">Starter · 10 daily</option><option value="20">Growth · 20 daily</option><option value="custom">Custom</option></select></label>
           <label class="muted small">Amount <input id="draft-send-amount" type="number" min="1" max="200" value="10" style="width:70px"></label>
           <label class="muted small">Start <input id="draft-queue-start" type="datetime-local"></label>
+          </div></details><div class="toolbar">
           <button id="drafts-select-visible">Select visible</button>
           <button id="drafts-clear-selection">Clear</button>
           <button id="drafts-regenerate-all">Regenerate visible</button>
@@ -436,7 +187,7 @@
         </select>
         <button id="replies-refresh" class="primary">Filter</button>
       </div>
-      <h2>Next Step</h2>
+      <h2>Recent opportunities</h2>
       <p class="muted small">Positive replies stay human-controlled. No reply is sent automatically.</p>
       <div id="next-steps"></div>
       <h2>All replies</h2>
@@ -470,9 +221,10 @@
     <section id="tab-add" class="hidden">
       <div class="card" style="max-width:560px">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-          <input id="a-email" placeholder="Email *" style="grid-column:1/-1">
-          <textarea id="a-bulk-emails" placeholder="Paste a TSV/CSV table with headers, or mixed text containing emails. Structured columns like first_name, company_domain, position, linkedin, and fit_note are preserved." rows="6" style="grid-column:1/-1"></textarea>
+          <label style="grid-column:1/-1">Business email<input type="email" id="a-email" placeholder="hello@company.example"></label>
+          <details style="grid-column:1/-1"><summary>Import multiple leads</summary><textarea id="a-bulk-emails" placeholder="Paste a TSV/CSV table with headers, or mixed text containing emails. Structured columns like first_name, company_domain, position, linkedin, and fit_note are preserved." rows="6" style="grid-column:1/-1"></textarea>
           <p class="muted small" style="grid-column:1/-1;margin:-4px 0 0">TSV/CSV rows use each row's details. Plain mixed text falls back to email extraction. Duplicates are removed.</p>
+          </details>
           <input id="a-first" placeholder="First name">
           <input id="a-last" placeholder="Last name">
           <input id="a-role" placeholder="Role (e.g. Head of IT)">
@@ -515,17 +267,29 @@
           <label>Target geography<input id="workspace-geography" placeholder="Remote, Nigeria, or global"></label>
           <label style="grid-column:1/-1">Claims to avoid, one per line<textarea id="workspace-claims" rows="2" placeholder="Claims you cannot verify about a prospect"></textarea></label>
         </div>
-        <div class="row" style="margin-top:12px"><button id="workspace-profile-save" class="primary">Save business profile</button><button id="workspace-demo-seed">Load safe demo</button><button id="workspace-demo-clear" class="hidden">Leave demo</button><span id="workspace-profile-feedback" class="feedback"></span></div>
+        <div class="row" style="margin-top:12px"><button id="workspace-profile-save" class="primary">Save business profile</button><button id="workspace-demo-seed">Open demo</button><button id="workspace-demo-clear" class="hidden">Leave demo</button><span id="workspace-profile-feedback" class="feedback"></span></div>
       </div>
-      <div class="card" style="max-width:720px">
-        <h2 style="margin-top:0">AI model</h2>
-        <p class="muted">The active model is used for lead scoring, email drafting, and reply classification.</p>
-        <div class="row">
-          <select id="ai-model" class="grow" aria-label="Active AI model"></select>
-          <button id="ai-model-save" class="primary">Save model</button>
+      <div class="card models-panel" style="max-width:720px">
+        <h2 style="margin-top:0">AI models</h2>
+        <p class="muted">Use a lower-cost model for scoring and reply classification. Choose a separate writer for new emails and repairs.</p>
+        <div class="grid two">
+          <label>Scoring and replies<select id="ai-model"></select></label>
+          <label>Email writing<select id="ai-writing"></select></label>
         </div>
         <p id="ai-model-meta" class="muted small"></p>
+        <button id="ai-model-save" class="primary">Save models</button>
         <p id="ai-model-feedback" class="feedback" aria-live="polite"></p>
+        <div class="stack ai-test">
+          <h3>Test before switching</h3>
+          <p class="muted small" id="ai-test-note"></p>
+          <div class="grid two">
+            <label>Test<select id="ai-task"><option value="leads">Find new business clients</option><option value="auto">Handle website enquiries</option><option value="draft">Original draft for review</option><option value="score">Lead score</option></select></label>
+            <label>Sample industry<select id="ai-niche"></select></label>
+          </div>
+          <button id="ai-test">Run test</button>
+          <div id="ai-output" class="stack" aria-live="polite"></div>
+        </div>
+
       </div>
       <div class="card" style="max-width:720px;margin-top:14px">
         <h2 style="margin-top:0">Messaging & sender identity</h2>
@@ -603,11 +367,14 @@
           <label>Sender profile<select id="campaign-profile" style="width:100%"></select></label>
           <label>Objective<input id="campaign-objective" placeholder="Introduce a service to a relevant audience" style="width:100%"></label>
           <label>Owner<input id="campaign-owner" placeholder="Internal owner" style="width:100%"></label>
-          <label>Timezone<input id="campaign-timezone" value="UTC" style="width:100%"></label>
           <label>Status<select id="campaign-status" style="width:100%"><option value="draft">Draft</option><option value="active">Active</option><option value="paused">Paused</option></select></label>
+        </div>
+
+        <details><summary>Delivery window and limits</summary><div class="grid two">
+          <label>Timezone<input id="campaign-timezone" value="UTC" style="width:100%"></label>
           <label>Planned start<input id="campaign-start" type="date" style="width:100%"></label>
           <label>Planned end<input id="campaign-end" type="date" style="width:100%"></label>
-          <label>Send days<input id="campaign-days" value="1,2,3,4,5" style="width:100%"></label>
+          <label>Weekdays (Mon 1 to Sun 7)<input id="campaign-days" value="1,2,3,4,5" style="width:100%"></label>
           <label>Send window<input id="campaign-window" value="09:00-16:00" style="width:100%"></label>
           <label>Daily cap<input id="campaign-daily-cap" type="number" min="1" value="10" style="width:100%"></label>
           <label>Send plan<select id="campaign-send-plan" style="width:100%"><option value="10">Starter · 10 daily</option><option value="20">Growth · 20 daily</option><option value="custom">Custom daily cap</option></select></label>
@@ -615,16 +382,19 @@
           <label>Interval<input id="campaign-interval" type="number" min="1" max="60" value="2" style="width:100%"><span class="muted small">minutes between emails</span></label>
           <label>Per-domain weekly cap<input id="campaign-domain-cap" type="number" min="1" value="2" style="width:100%"></label>
           <label>Maximum volume<input id="campaign-max-volume" type="number" min="1" placeholder="Optional" style="width:100%"></label>
+        </div></details>
+        <details><summary>Offer, wording and templates</summary><div class="grid two">
           <label>Quality policy<select id="campaign-quality" style="width:100%"><option value="balanced">Balanced</option><option value="strict">Strict</option><option value="custom">Custom</option></select></label>
           <label>Offer<input id="campaign-offer" placeholder="Use business profile default" style="width:100%"></label>
           <label>CTA<input id="campaign-cta" placeholder="Use business profile default" style="width:100%"></label>
           <label>Personalization note<input id="campaign-angle" placeholder="Optional campaign-specific context" style="width:100%"></label>
           <label>Tone<input id="campaign-tone" placeholder="Clear, practical, and calm" style="width:100%"></label>
         </div>
-        <div class="row" style="margin-top:12px"><label><input id="campaign-auto-send" type="checkbox" disabled> Auto-send disabled · every email requires human approval</label><label><input id="campaign-follow-up" type="checkbox" checked> Prepare one follow-up for review after <input id="campaign-follow-up-days" type="number" min="1" max="14" value="4" style="width:55px"> business days</label></div>
+        <div class="row" style="margin-top:12px"><input id="campaign-auto-send" type="hidden"><span>Manual approval for leads you add</span><label><input id="campaign-follow-up" type="checkbox" checked> Prepare one follow-up for review after <input id="campaign-follow-up-days" type="number" min="1" max="14" value="4" style="width:55px"> business days</label></div>
         <label style="display:block;margin-top:12px">Initial email template <span class="muted small">Optional. Variables: {{first_name}}, {{company_name}}, {{industry}}, {{role}}</span><textarea id="campaign-initial-template" rows="5" placeholder="Leave blank to use the campaign strategy and AI drafting rules."></textarea></label>
         <label style="display:block;margin-top:10px">Follow-up template <span class="muted small">Optional. One follow-up only.</span><textarea id="campaign-follow-template" rows="4" placeholder="Leave blank to use a general, profile-aware follow-up."></textarea></label>
         <label style="display:block;margin-top:10px">Internal notes<textarea id="campaign-notes" rows="2"></textarea></label>
+        </details>
         <div class="row" style="margin-top:12px"><button id="campaign-save" class="primary">Save campaign</button><button id="campaign-cancel">Cancel</button><span id="campaign-feedback" class="feedback"></span></div>
       </div>
       <div id="campaign-list"></div>
@@ -642,8 +412,10 @@
   <div class="modal"><div class="modal-box" id="modal-content"></div></div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 
+<script src="/studio.js"></script>
+<script src="/demo.js"></script>
 <script>
 'use strict';
 
@@ -652,15 +424,15 @@ const SEGMENTS = ['fintech','healthcare','education','logistics','saas','ecommer
 const CLASSIFICATIONS = ['positive_interest','meeting_request','asks_for_more_info','referral_to_colleague','not_now','not_interested','remove_me','out_of_office','bounce_or_auto_reply','unclear'];
 
 const state = {
-  token: localStorage.getItem('outreach_token') || '',
-  tab: 'pipeline',
+  token: preview ? '' : sessionStorage.getItem('outreach_token') || '',
+  tab: location.hash.slice(1) || 'pipeline',
   page: 0,
   pageSize: 50,
   total: 0,
   drafting: new Set(),
   draftMessages: [],
   draftSelection: new Set(),
-  draftAutoSelected: false,
+
   campaignEditing: null,
   profileEditing: null,
   leadSelection: new Set(),
@@ -718,6 +490,7 @@ function el(tag, attrs = {}, ...children) {
     if (v === null || v === undefined) continue;
     if (k === 'class') node.className = v;
     else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v);
+    else if (typeof v === 'boolean') node.toggleAttribute(k,v);
     else node.setAttribute(k, v);
   }
   for (const child of children.flat(Infinity)) {
@@ -736,6 +509,7 @@ function toast(message, bad = false) {
 }
 
 async function api(path, opts = {}) {
+  if (preview) return demoRequest(path,opts);
   const res = await fetch('/api' + path, {
     method: opts.method || 'GET',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.token },
@@ -751,7 +525,9 @@ async function api(path, opts = {}) {
 }
 
 function lock() {
-  localStorage.removeItem('outreach_token');
+  sessionStorage.removeItem('outreach_token');
+  $('#login-token').value = '';
+  ['#modal-wrap','#drawer-wrap','#onboarding'].forEach(id=>$(id).classList.add('hidden'));
   state.token = '';
   $('#app').classList.add('hidden');
   $('#login').classList.remove('hidden');
@@ -763,7 +539,7 @@ function fmtDate(s) {
 }
 
 function chip(value, prefix) {
-  return el('span', { class: 'chip ' + prefix + String(value || '') }, String(value || '—'));
+  return el('span', { class: 'chip ' + prefix + String(value || '') }, String(value || '—').replaceAll('_',' '));
 }
 
 function draftButton(id) {
@@ -786,17 +562,7 @@ document.addEventListener('click', (e) => {
 async function refreshStats() {
   try {
     const s = await api('/stats');
-    const chips = [
-      el('span', { class: 'stat' }, 'Sends today ', el('b', {}, s.sendsToday + ' / ' + s.dailyCap)),
-      el('span', { class: 'stat' }, 'Awaiting approval ', el('b', {}, s.draftsAwaiting)),
-      el('span', { class: 'stat' }, 'New ', el('b', {}, s.pipeline.new), ' · Scored ', el('b', {}, s.pipeline.scored),
-        ' · Sent ', el('b', {}, s.pipeline.sent), ' · Positive ', el('b', {},
-          (s.pipeline.replied_positive || 0) + (s.pipeline.meeting_requested || 0) + (s.pipeline.asked_for_more_info || 0))),
-    ];
-    if (s.sendUnknown > 0) {
-      chips.push(el('span', { class: 'stat warn' }, '⚠ ' + s.sendUnknown + ' send(s) need manual review'));
-    }
-    $('#stats').replaceChildren(...chips);
+    renderCounts(s);
   } catch (err) {
     if (String(err.message) !== 'Unauthorized') toast('Stats failed: ' + err.message, true);
   }
@@ -825,8 +591,8 @@ async function loadLeads() {
 
   const tbody = $('#leads-table tbody');
   tbody.replaceChildren(...data.leads.map((l) =>
-    el('tr', { onclick: () => openLead(l.id) },
-      el('td', {}, el('input', { type: 'checkbox', checked: state.leadSelection.has(l.id), onclick: (event) => event.stopPropagation(), onchange: (event) => { if (event.target.checked) state.leadSelection.add(l.id); else state.leadSelection.delete(l.id); } })),
+    el('tr', { tabindex:0, onkeydown:e=>{if(e.key==='Enter')openLead(l.id)}, onclick: () => openLead(l.id) },
+      el('td', {}, el('input', { type: 'checkbox', 'aria-label':'Select '+l.email,checked: state.leadSelection.has(l.id), onclick: (event) => event.stopPropagation(), onchange: (event) => { if (event.target.checked) state.leadSelection.add(l.id); else state.leadSelection.delete(l.id); } })),
       el('td', {},
         el('div', {}, [l.first_name, l.last_name].filter(Boolean).join(' ') || '—'),
         el('div', { class: 'muted small' }, l.email)),
@@ -1022,14 +788,10 @@ async function loadDrafts() {
     const generated = String(m.created_at || m.updated_at || '').slice(0, 10);
     return (!dateFrom || generated >= dateFrom) && (!dateTo || generated <= dateTo);
   }).sort((a, b) => ($('#draft-date-sort').value === 'asc' ? 1 : -1) * String(a.created_at || a.updated_at || '').localeCompare(String(b.created_at || b.updated_at || '')));
+  state.visibleDrafts=messages;
   const list = $('#drafts-list');
   state.draftSelection = new Set([...state.draftSelection].filter((id) => messages.some((m) => m.id === id)));
-  if (!state.draftAutoSelected && $('#draft-view').value === 'review') {
-    for (const message of messages) {
-      if (message.status === 'draft' && message.draft_quality_status === 'passed') state.draftSelection.add(message.id);
-    }
-    state.draftAutoSelected = true;
-  }
+
   updateDraftSelectionStatus();
   if (messages.length === 0) {
     list.replaceChildren(el('p', { class: 'empty' }, 'No drafts match these filters.'));
@@ -1059,48 +821,9 @@ async function loadDrafts() {
   }));
 }
 
-async function loadPipeline() {
-  await Promise.all([loadOverview(), loadLeads()]);
-}
-
 async function loadOverview() {
-  const overview = await api('/overview');
-  const remaining = Math.max(0, (overview.dailyCap || 0) - (overview.sendsToday || 0));
-  const metrics = [
-    ['Today', `${overview.sendsToday || 0} / ${overview.dailyCap || 0}`, `${remaining} remaining`, remaining === 0],
-    ['Queue', overview.queue?.total || 0, overview.queue?.next ? 'Next ' + fmtDate(overview.queue.next.scheduled_at) : 'Nothing scheduled', false],
-    ['Attention', (overview.draftsAwaiting || 0) + (overview.blocked || 0) + (overview.sendUnknown || 0), 'Drafts, failures, or unknown sends', (overview.blocked || 0) > 0 || (overview.sendUnknown || 0) > 0],
-    ['Replies', overview.repliesNeedingAction || 0, 'Need a human next step', (overview.repliesNeedingAction || 0) > 0],
-  ];
-  $('#overview-summary').replaceChildren(...metrics.map(([label, value, hint, alert]) => el('div', { class: 'metric' + (alert ? ' alert' : '') }, el('div', { class: 'muted small' }, label), el('b', {}, String(value)), el('div', { class: 'muted small' }, hint))));
-  const attention = overview.attention || [];
-  const target = $('#overview-attention');
-  if (!attention.length) {
-    target.replaceChildren(el('div', { class: 'status-banner good attention-clear' },
-      el('div', { class: 'row' }, el('span', { class: 'status-dot' }), el('b', {}, 'Everything is moving cleanly')),
-      el('div', { class: 'muted small', style: 'margin:5px 0 0 17px' }, 'No blocked, retrying, or unanswered messages need attention.')));
-  } else {
-    const rows = attention.map((item) => el('tr', {},
-      el('td', {}, item.lead_company || item.lead_email || 'Unknown'),
-      el('td', {}, chip(item.status, 'st-')),
-      el('td', { class: 'reason' }, item.status_reason || item.error_detail || 'Review required'),
-      el('td', { class: 'small' }, item.next_action || 'manual_review'),
-      el('td', { class: 'action-cell' }, ['draft', 'needs_review'].includes(item.status)
-        ? el('button', { onclick: () => openDraft(item.id) }, 'Open draft')
-        : el('button', { onclick: () => switchTab('queue') }, 'Open queue'))
-    ));
-    const table = el('div', { class: 'table-wrap', style: 'margin-top:8px' },
-      el('table', {},
-        el('thead', {}, el('tr', {}, el('th', {}, 'Recipient'), el('th', {}, 'Status'), el('th', {}, 'Why'), el('th', {}, 'Next action'), el('th', {}))),
-        el('tbody', {}, ...rows)
-      )
-    );
-    target.replaceChildren(el('div', { class: 'card attention-card' },
-      el('div', { class: 'row' }, el('b', { class: 'grow attention-title' }, 'Needs attention'), el('span', { class: 'pill warn' }, attention.length + ' item(s)')),
-      el('p', { class: 'attention-subtitle' }, 'Resolve the next blocker or open the queue. Nothing sends silently.'),
-      table
-    ));
-  }
+  const [overview, campaigns, automation] = await Promise.all([api('/overview'),api('/campaigns'),api('/autopilot')]);
+  dashboard(overview, campaigns.campaigns, automation);
 }
 
 function localDateTimeInputValue(date) {
@@ -1130,7 +853,7 @@ async function loadSent() {
     el('div', { class: 'muted small' }, 'To: ' + (message.to_email || '') + (message.lead_role ? ' · ' + message.lead_role : '')),
     el('div', { class: 'muted small' }, 'From: ' + (message.sender_display_name || message.from_email || 'Sender identity not set') + (message.from_email && message.sender_display_name ? ' <' + message.from_email + '>' : '')),
     el('div', { style: 'margin-top:6px' }, el('b', {}, message.subject || '(no subject)')),
-    el('details', { style: 'margin-top:6px' }, el('summary', { class: 'muted small' }, 'View email'), el('pre', {}, message.body || '')),
+    el('details', { style: 'margin-top:6px' }, el('summary', { class: 'muted small' }, 'View email'), savedEmail(message.body)),
     message.status_reason ? el('p', { class: 'muted small' }, message.status_reason) : null,
     message.error ? el('p', { class: 'warning small' }, message.error) : null
   )));
@@ -1170,15 +893,7 @@ function updateDraftSelectionStatus() {
   if (status) status.textContent = state.draftSelection.size + ' selected';
 }
 
-function visibleDrafts() {
-  const company = $('#draft-filter-company').value.trim().toLowerCase();
-  const industry = $('#draft-filter-industry').value.trim().toLowerCase();
-  const segment = $('#draft-filter-segment').value;
-  return state.draftMessages.filter((m) =>
-    (!company || String(m.lead_company || '').toLowerCase().includes(company)) &&
-    (!industry || String(m.lead_industry || '').toLowerCase().includes(industry)) &&
-    (!segment || m.lead_segment === segment));
-}
+function visibleDrafts() { return state.visibleDrafts || []; }
 
 async function sendSelectedDrafts() {
   if ($('#draft-view').value === 'sent') { toast('Sent emails are view-only', true); return; }
@@ -1194,7 +909,7 @@ async function sendSelectedDrafts() {
     const result = await api('/messages', { method: 'POST', body: { messageIds: selected, scheduledAt: localStart ? new Date(localStart).toISOString() : new Date().toISOString(), intervalMinutes: 2, dailyCap: amount } });
     queued = result.queued.length; blocked = result.blocked.length;
     for (const row of result.queued) state.draftSelection.delete(row.id);
-    toast(queued + ' queued one every 2 minutes' + (blocked ? ', ' + blocked + ' need review or are blocked' : ''));
+    toast(result.dryRun?result.rehearsed.length+' rehearsed, '+blocked+' blocked. No emails sent.':queued + ' queued one every 2 minutes' + (blocked ? ', ' + blocked + ' need review or are blocked' : ''));
     await Promise.all([loadDrafts(), refreshStats()]);
   } finally {
     button.disabled = false;
@@ -1214,9 +929,9 @@ async function regenerateVisibleDrafts() {
       const result = await api('/leads/' + message.lead_id + '/draft', { method: 'POST', body: { force: true } });
       generated.push(result.message);
     }
-    state.draftSelection = new Set(generated.filter((message) => message.status === 'draft' && message.draft_quality_status === 'passed').map((message) => message.id));
-    state.draftAutoSelected = true;
-    toast(targets.length + ' regenerated and sendable drafts selected'); await loadDrafts();
+    state.draftSelection.clear();
+
+    toast(targets.length + ' drafts regenerated. Review before approving.'); await loadDrafts();
   }
   finally { button.disabled = false; }
 }
@@ -1227,6 +942,7 @@ function parseJsonValue(json, fallback) {
 }
 
 async function openDraft(messageId) {
+  if (state.tab==='drafts' && $('#draft-view').value==='sent') { await switchTab('sent'); return; }
   const data = await api('/messages?status=review&limit=200');
   const m = data.messages.find((x) => x.id === messageId);
   if (!m) { toast('Draft no longer available', true); await loadDrafts(); return; }
@@ -1291,7 +1007,7 @@ async function openDraft(messageId) {
       await openDraft(m.id);
       return;
     }
-    toast(result.queued ? 'Approved and queued for sending' : 'Approved - queue retry pending');
+    toast(result.dryRun?'Dry run passed. No email sent.':result.queued ? 'Approved and queued for sending' : 'Approved - queue retry pending');
     closeLayer('modal');
     await Promise.all([loadDrafts(), refreshStats()]);
   }));
@@ -1324,6 +1040,8 @@ async function openDraft(messageId) {
   const strategyPanel = el('aside', { class: 'strategy-panel' },
     el('h3', {}, 'Draft strategy'),
     el('div', { class: 'kv' },
+      el('div', {}, 'Writer'), el('div', {}, m.ai_model || 'Manual'),
+      el('div', {}, 'Writing rules'), el('div', {}, m.prompt_version || 'Earlier draft'),
       el('div', {}, 'Lead segment'), el('div', {}, m.lead_segment || 'general_business'),
       el('div', {}, 'Buyer persona'), el('div', {}, m.buyer_persona || 'unknown'),
       el('div', {}, 'Recommended offer'), el('div', {}, m.recommended_offer || 'Not available'),
@@ -1385,9 +1103,9 @@ async function loadReplies() {
   if (cls) params.set('classification', cls);
   const data = await api('/replies?' + params.toString());
   const list = $('#replies-list');
-  const positive = data.replies.filter((r) => ['positive_interest','meeting_request','asks_for_more_info','referral_to_colleague'].includes(r.classification));
+  const positive = data.replies.filter((r) => r.next_action!=='no_action' && ['positive_interest','meeting_request','asks_for_more_info','referral_to_colleague'].includes(r.classification));
   $('#next-steps').replaceChildren(...(positive.length
-    ? positive.map(nextStepCard)
+    ? positive.slice(0,3).map(nextStepCard)
     : [el('p', { class: 'empty' }, 'No positive replies awaiting a next step.')]));
   if (data.replies.length === 0) {
     list.replaceChildren(el('p', { class: 'empty' }, 'No replies yet.'));
@@ -1407,7 +1125,7 @@ async function loadReplies() {
     r.summary ? el('div', { style: 'margin:6px 0' }, r.summary) : null,
     r.original_body ? el('details', {}, el('summary', { class: 'muted small' }, 'Original email'),
       r.original_subject ? el('div', { class: 'small' }, el('b', {}, r.original_subject)) : null,
-      el('pre', {}, r.original_body)) : null,
+      savedEmail(r.original_body)) : null,
     el('details', {}, el('summary', { class: 'muted small' }, 'Reply text'), el('pre', {}, r.body || '')),
     r.suggested_reply ? el('div', {},
       el('h3', {}, 'Suggested reply (never auto-sent)'),
@@ -1430,11 +1148,11 @@ function nextStepCard(r) {
       chip(r.classification, 'cl-')),
     el('p', {}, r.summary || 'No summary available.'),
     el('div', { class: 'kv' },
-      el('div', {}, 'Recommended action'), el('div', {}, r.next_action || 'manual_review'),
-      el('div', {}, 'Sales stage'), el('div', {}, r.lead_sales_stage || r.sales_stage || 'manual_review'),
-      el('div', {}, 'Confidence'), el('div', {}, Math.round((r.confidence || 0) * 100) + '%'),
+      el('div', {}, 'Recommended action'), el('div', {}, (r.next_action || 'manual_review').replaceAll('_',' ')),
+      el('div', {}, 'Sales stage'), el('div', {}, (r.lead_sales_stage || r.sales_stage || 'manual_review').replaceAll('_',' ')),
+      el('div', {}, 'Confidence'), el('div', {}, r.confidence == null ? 'Unrated':Math.round(r.confidence * 100) + '%'),
       el('div', {}, 'Original email'), el('div', {}, r.original_subject || 'Unavailable')),
-    r.original_body ? el('details', {}, el('summary', {}, 'Read original email'), el('pre', {}, r.original_body)) : null,
+    r.original_body ? el('details', {}, el('summary', {}, 'Read original email'), savedEmail(r.original_body)) : null,
     r.suggested_reply ? el('details', {}, el('summary', {}, 'Suggested reply'), el('pre', {}, r.suggested_reply)) : null,
     r.lead_id ? replyActionButtons(r) :
       el('p', { class: 'warning' }, 'Unmatched reply: review manually; it was stored and not dropped.'));
@@ -1447,9 +1165,10 @@ function replyActionButtons(r) {
     await replyAction(r.lead_id, action, label);
   } }, label);
   return el('div', { class: 'row', style: 'margin-top:10px' },
-    run('Draft reply', 'draft_reply'),
-    run('Mark as demo interested', 'mark_demo_interested'),
-    run('Add to second batch', 'add_second_batch'),
+    r.next_action!=='no_action'?run('Mark handled','resolve_replies'):null,
+    el('a',{href:r.original_body?.includes('Would you like a one-page example?')?'/lead-example':'/example',target:'_blank',rel:'noopener'},'One-page example'),
+    run('Demo requested', 'mark_demo_interested'),
+
     run('Mark not interested', 'mark_not_interested', 'Mark this lead as not interested and stop future outreach?'),
     run('Suppress', 'suppress', 'Suppress this email address immediately?'));
 }
@@ -1499,11 +1218,7 @@ async function loadSuppression() {
 
 async function loadSettings() {
   const [data, wording, profileData, workspace] = await Promise.all([api('/admin/ai/models'), api('/admin/outreach/settings'), api('/sender-profiles'), api('/workspace-profile')]);
-  const select = $('#ai-model');
-  select.replaceChildren(...data.models.map((model) => el('option', { value: model }, model)));
-  select.value = data.activeModel;
-  $('#ai-model-meta').textContent =
-    'Active: ' + data.activeModel + ' · Provider: ' + data.provider + ' · Fallback: ' + data.fallbackModel;
+  await modelControls(data);
   const settings = wording.settings;
   $('#outreach-greeting').value = settings.greeting;
   $('#outreach-fallback-greeting').value = settings.fallbackGreeting;
@@ -1523,6 +1238,7 @@ async function loadSettings() {
   const status = $('#workspace-profile-status'); status.textContent = profile.demoMode ? 'Demo mode: sending disabled' : workspace.issues.length ? 'Setup needed: ' + workspace.issues.join(', ') : 'Profile ready';
   status.className = 'chip ' + (profile.demoMode || workspace.issues.length ? 'st-needs_review' : 'st-sent');
   $('#workspace-demo-clear').classList.toggle('hidden', !profile.demoMode);
+  if (!preview && !profile.demoMode) workspaceName(profile.businessName);
   setDemoBadge(profile.demoMode);
 }
 
@@ -1591,7 +1307,7 @@ function fillCampaignForm(campaign = null) {
   $('#campaign-name').value = campaign?.name || '';
   $('#campaign-profile').value = campaign?.sender_profile_id || $('#campaign-profile').value;
   $('#campaign-objective').value = campaign?.objective || ''; $('#campaign-owner').value = campaign?.owner_label || '';
-  $('#campaign-notes').value = campaign?.notes || ''; $('#campaign-timezone').value = campaign?.timezone || 'UTC';
+  $('#campaign-notes').value = campaign?.notes || ''; $('#campaign-timezone').value = campaign?.timezone || 'Africa/Lagos';
   $('#campaign-status').value = campaign?.status || 'draft'; $('#campaign-days').value = campaign?.send_days || '1,2,3,4,5';
   $('#campaign-start').value = campaign?.start_date || ''; $('#campaign-end').value = campaign?.end_date || '';
   $('#campaign-window').value = campaign?.send_window || '09:00-16:00'; $('#campaign-daily-cap').value = campaign?.daily_cap || 10;
@@ -1600,9 +1316,10 @@ function fillCampaignForm(campaign = null) {
   $('#campaign-domain-cap').value = campaign?.domain_weekly_cap || 2; $('#campaign-max-volume').value = campaign?.maximum_volume || '';
   $('#campaign-quality').value = campaign?.quality_policy || 'balanced'; $('#campaign-offer').value = campaign?.offer || '';
   $('#campaign-cta').value = campaign?.cta || ''; $('#campaign-angle').value = campaign?.sector_angle || ''; $('#campaign-tone').value = campaign?.tone || '';
-  $('#campaign-auto-send').checked = false; $('#campaign-follow-up').checked = campaign ? campaign.follow_up_enabled === 1 : true;
+  $('#campaign-auto-send').checked = false; $('#campaign-follow-up').checked = campaign ? campaign.follow_up_enabled === 1 : false;
   $('#campaign-follow-up-days').value = campaign?.follow_up_delay_business_days || 4; $('#campaign-initial-template').value = campaign?.initial_template || '';
   $('#campaign-follow-template').value = campaign?.follow_up_template || ''; $('#campaign-feedback').textContent = '';
+  $('#campaign-form-wrap').querySelectorAll('details').forEach(d=>d.open=false);
   $('#campaign-form-wrap').classList.remove('hidden'); $('#campaign-name').focus();
 }
 
@@ -1638,18 +1355,14 @@ async function updateCampaignStatus(id, status) {
 async function openCampaign(id) {
   const data = await api('/campaigns/' + id);
   const c = data.campaign;
-  const ids = el('textarea', { rows: '3', placeholder: 'Paste lead IDs, separated by commas or new lines' });
+
   const audience = el('div', {}, ...(data.audience.length ? data.audience.map((lead) => el('div', { class: 'row card', style: 'padding:8px;margin:6px 0' },
     el('span', { class: 'grow' }, lead.email, lead.company ? ' · ' + lead.company : '', lead.role ? ' · ' + lead.role : ''), chip(lead.campaign_status, 'st-'), lead.status_reason ? el('span', { class: 'muted small' }, lead.status_reason) : null)) : [el('p', { class: 'empty' }, 'No leads assigned yet.')]));
   const timeline = el('div', { class: 'timeline' }, ...(data.events.length ? data.events.map((event) => el('div', {}, el('b', {}, event.event), ' ', el('span', { class: 'muted' }, fmtDate(event.created_at)))) : [el('div', { class: 'muted' }, 'No campaign activity yet.')]));
-  const add = el('button', { class: 'primary' }, 'Add leads');
-  add.addEventListener('click', async () => {
-    const leadIds = ids.value.split(/[\s,]+/).map((v) => v.trim()).filter(Boolean);
-    if (!leadIds.length) { toast('Paste at least one lead ID', true); return; }
-    add.disabled = true;
-    try { await api('/campaigns/' + id + '/leads', { method: 'POST', body: { leadIds } }); toast(leadIds.length + ' lead(s) assigned'); closeLayer('modal'); await openCampaign(id); await loadCampaigns(); }
-    catch (err) { toast(err.message, true); } finally { add.disabled = false; }
-  });
+  const add = el('button', {class:'primary', onclick:async () => {
+    closeLayer('modal'); await switchTab('leads'); $('#lead-campaign').value = id;
+    toast('Select leads and click Assign.');
+  }}, 'Choose leads');
   const draft = el('button', {}, 'Generate eligible drafts');
   draft.addEventListener('click', async () => {
     const eligible = data.audience.filter((lead) => lead.campaign_status === 'eligible');
@@ -1660,9 +1373,9 @@ async function openCampaign(id) {
   });
   $('#modal-content').replaceChildren(
     el('div', { class: 'row' }, el('h2', { class: 'grow', style: 'margin:0' }, c.name), chip(c.status, 'st-'), el('button', { onclick: () => closeLayer('modal') }, 'Close')),
-    el('div', { class: 'kv' }, el('div', {}, 'Sender'), el('div', {}, data.profile ? `${data.profile.name} · ${data.profile.sender_email}` : 'Missing'), el('div', {}, 'Approval'), el('div', {}, `${c.follow_up_enabled ? 'human-reviewed follow-up in ' + c.follow_up_delay_business_days + ' business days' : 'manual drafts only'} · all email requires human approval`), el('div', {}, 'Policy'), el('div', {}, `${c.quality_policy} · ${c.daily_cap}/day · ${c.domain_weekly_cap}/domain/week`), el('div', {}, 'Next send'), el('div', {}, c.next_scheduled_at ? fmtDate(c.next_scheduled_at) : 'Nothing queued yet')),
-    el('h3', {}, 'Audience'), ids, el('div', { class: 'row', style: 'margin-top:8px' }, add, draft), audience,
-    el('h3', {}, 'Funnel'), el('pre', {}, JSON.stringify(data.funnel, null, 2)),
+    el('div', { class: 'kv' }, el('div', {}, 'Sender'), el('div', {}, data.profile ? `${data.profile.name} · ${data.profile.sender_email}` : 'Missing'), el('div', {}, 'Approval'), el('div', {}, `${c.follow_up_enabled ? 'human-reviewed follow-up in ' + c.follow_up_delay_business_days + ' business days' : 'first email only'}`), el('div', {}, 'Policy'), el('div', {}, `${c.quality_policy} · ${c.daily_cap}/day · ${c.domain_weekly_cap}/domain/week`), el('div', {}, 'Next send'), el('div', {}, c.next_scheduled_at ? fmtDate(c.next_scheduled_at) : 'Nothing queued yet')),
+    el('h3', {}, 'Audience'), el('div', { class: 'row', style: 'margin-top:8px' }, add, draft), audience,
+
     el('h3', {}, 'Activity'), timeline
   );
   $('#modal-wrap').classList.remove('hidden');
@@ -1671,7 +1384,9 @@ async function openCampaign(id) {
 /* ---------- Tabs / init ---------- */
 
 const loaders = {
-  pipeline: loadPipeline,
+  pipeline: loadOverview,
+  leads: loadLeads,
+  auto: loadAutomation,
   campaigns: loadCampaigns,
   drafts: loadDrafts,
   queue: loadQueue,
@@ -1683,10 +1398,16 @@ const loaders = {
 };
 
 function switchTab(tab) {
+  if (!Object.hasOwn(loaders,tab)) return;
   state.tab = tab;
+  pageHeader(tab);
+  document.body.classList.remove('menu-open');
+  $('#menu').setAttribute('aria-expanded','false');
+  if (location.hash !== '#'+tab) history.pushState(null,'','#'+tab);
+  window.scrollTo(0,0);
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('hidden', s.id !== 'tab-' + tab));
-  loaders[tab]().catch((err) => { if (String(err.message) !== 'Unauthorized') toast(err.message, true); });
+  return loaders[tab]().catch((err) => { if (String(err.message) !== 'Unauthorized') toast(err.message, true); });
 }
 
 function fillSelect(select, values) {
@@ -1698,7 +1419,7 @@ function setDemoBadge(active) {
 }
 
 const onboardingCopy = {
-  1: ['Welcome to Outreach Studio', 'Start with a fictional example or configure your own business. Demo mode can generate drafts but never send.'],
+  1: ['Welcome to Openreach', 'Try the interactive demo or review your prefilled business details.'],
   2: ['Tell us about your business', 'This information establishes who you are and what you do. It becomes the source context for scoring and drafts.'],
   3: ['Choose your audience and offer', 'Describe who you help, the problems you solve, and one useful next step to offer.'],
   4: ['Set your sender identity', 'Use an address approved in your Zoho Mail account. OAuth credentials stay in Cloudflare secrets and are never entered here.'],
@@ -1725,9 +1446,10 @@ function setSetupField(id, value) {
 
 async function showOnboarding() {
   const [status, wording] = await Promise.all([api('/onboarding'), api('/admin/outreach/settings')]);
+  workspaceName(status.profile.businessName);
   setDemoBadge(status.demoMode);
   if (status.complete || status.demoMode) return;
-  const profile = status.profile;
+  const profile = status.profile.businessName ? status.profile : await preset;
   for (const [field, value] of Object.entries({
     'setup-business-name': profile.businessName, 'setup-industry': profile.industry, 'setup-website': profile.website,
     'setup-description': profile.description, 'setup-services': profile.services, 'setup-tone': profile.tone,
@@ -1775,16 +1497,7 @@ function validateOnboardingStep(step) {
 }
 
 $('#onboarding-real').addEventListener('click', () => setOnboardingStep(2));
-$('#onboarding-demo').addEventListener('click', async () => {
-  const button = $('#onboarding-demo'); button.disabled = true;
-  try {
-    await api('/demo/seed', { method: 'POST' });
-    $('#onboarding').classList.add('hidden'); setDemoBadge(true);
-    toast('Safe demo loaded. Scoring and drafting are available; sending is disabled.');
-    await Promise.all([refreshStats(), loadSettings()]);
-  } catch (err) { $('#onboarding-feedback').className = 'feedback bad'; $('#onboarding-feedback').textContent = err.message; }
-  finally { button.disabled = false; }
-});
+$('#onboarding-demo').addEventListener('click', () => location.assign('/admin?demo'));
 $('#onboarding-back').addEventListener('click', () => {
   const active = [...document.querySelectorAll('#onboarding-page-1, #onboarding-page-2, #onboarding-page-3, #onboarding-page-4')].findIndex((page) => !page.classList.contains('hidden')) + 1;
   setOnboardingStep(active - 1);
@@ -1834,7 +1547,7 @@ $('#onboarding-finish').addEventListener('click', async () => {
     const status = await api('/onboarding');
     if (!status.complete) throw new Error('Your business profile or sender identity is still incomplete. Review the required fields and try again.');
     $('#onboarding').classList.add('hidden'); setDemoBadge(false);
-    await Promise.all([loadSettings(), refreshStats()]);
+    workspaceName(profile.businessName); await Promise.all([loadSettings(), loadOverview()]);
     toast('Workspace setup complete. New drafts will use ' + profile.businessName + '.');
   } catch (err) { feedback.className = 'feedback bad'; feedback.textContent = err.message; }
   finally { button.disabled = false; }
@@ -1843,18 +1556,19 @@ $('#onboarding-finish').addEventListener('click', async () => {
 async function boot() {
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
-  await refreshStats();
-  switchTab(state.tab);
+  await switchTab(Object.hasOwn(loaders,state.tab) ? state.tab : 'pipeline');
+  if (state.tab !== 'pipeline') await loadOverview();
+  if (preview) return;
   try { await showOnboarding(); } catch (err) { if (String(err.message) !== 'Unauthorized') toast('Setup status could not be loaded: ' + err.message, true); }
 }
 
 fillSelect($('#f-status'), LEAD_STATUSES);
 fillSelect($('#f-segment'), SEGMENTS);
 fillSelect($('#r-class'), CLASSIFICATIONS);
-$('#draft-queue-start').value = localDateTimeInputValue(new Date(Date.now() + 2 * 60_000));
+$('#draft-queue-start').title='Leave blank to start now';
 
 $('#tabs').addEventListener('click', (e) => {
-  const tab = e.target && e.target.dataset && e.target.dataset.tab;
+  const tab = e.target.closest('button')?.dataset.tab;
   if (tab) switchTab(tab);
 });
 $('#f-apply').addEventListener('click', () => { state.page = 0; loadLeads().catch((e) => toast(e.message, true)); });
@@ -1971,10 +1685,10 @@ $('#ai-model-save').addEventListener('click', async () => {
   feedback.className = 'feedback';
   feedback.textContent = 'Saving model…';
   try {
-    const data = await api('/admin/ai/model', { method: 'POST', body: { model: $('#ai-model').value } });
+    const data = await api('/admin/ai/model', { method: 'POST', body: { model: $('#ai-model').value, writingModel: $('#ai-writing').value } });
     await loadSettings();
     feedback.className = 'feedback success';
-    feedback.textContent = 'Active model updated to ' + data.activeModel + '.';
+    feedback.textContent = 'Models saved for future requests.';
   } catch (err) {
     feedback.className = 'feedback bad';
     feedback.textContent = 'Model update failed. ' + err.message;
@@ -1992,12 +1706,9 @@ $('#workspace-profile-save').addEventListener('click', async () => {
   try { await api('/workspace-profile', { method: 'PUT', body: workspaceProfilePayload() }); feedback.className = 'feedback success'; feedback.textContent = 'Business profile saved.'; await loadSettings(); }
   catch (err) { feedback.className = 'feedback bad'; feedback.textContent = err.message; }
 });
-$('#workspace-demo-seed').addEventListener('click', async () => {
-  const feedback = $('#workspace-profile-feedback');
-  try { await api('/demo/seed', { method: 'POST' }); feedback.className = 'feedback success'; feedback.textContent = 'Safe demo loaded. Sending is disabled.'; await loadSettings(); }
-  catch (err) { feedback.className = 'feedback bad'; feedback.textContent = err.message; }
-});
+$('#workspace-demo-seed').addEventListener('click',()=>location.assign('/admin?demo'));
 $('#workspace-demo-clear').addEventListener('click', async () => {
+  if(preview){location.assign('/admin');return}
   if (!confirm('Leave demo mode and remove only fictional demo leads and drafts?')) return;
   const feedback = $('#workspace-profile-feedback');
   try { await api('/demo/clear', { method: 'POST' }); feedback.className = 'feedback success'; feedback.textContent = 'Demo data cleared. Complete your profile.'; await loadSettings(); setDemoBadge(false); await showOnboarding(); }
@@ -2074,49 +1785,48 @@ $('#a-save').addEventListener('click', async () => {
       }))
       : emails.map((email) => ({ email, ...leadDetails }));
     if (!leads.length) { toast('Enter an email or paste a TSV/CSV table with email addresses', true); return; }
-    const r = await api('/leads', { method: 'POST', body: { leads: leads } });
+    const r = await api('/leads', { method: 'POST', body: { leads: leads, allowDuplicates: false } });
     const inserted = r.results.filter((row) => row.result === 'inserted').length;
     const duplicates = r.results.filter((row) => row.result === 'duplicate_email').length;
-    const duplicateLeads = leads.filter((_lead, index) => r.results[index]?.result === 'duplicate_email');
-    let forcedInserted = 0;
-    if (duplicateLeads.length && confirm(duplicates + ' lead' + (duplicates === 1 ? '' : 's') + ' already exist. Add them anyway?')) {
-      const forced = await api('/leads', { method: 'POST', body: { leads: duplicateLeads, allowDuplicates: true } });
-      forcedInserted = forced.results.filter((row) => row.result === 'inserted').length;
-    }
-    $('#a-result').textContent = `${inserted + forcedInserted} added${duplicates ? `, ${duplicates} duplicate${duplicates === 1 ? '' : 's'}` : ''} (${leads.length} detected)`;
-    if (inserted + forcedInserted > 0) {
+    $('#a-result').textContent = `${inserted} added${duplicates ? `, ${duplicates} duplicate${duplicates === 1 ? '' : 's'}` : ''} (${leads.length} detected)`;
+    if (inserted > 0) {
       ['#a-email','#a-bulk-emails','#a-first','#a-last','#a-role','#a-company','#a-website','#a-industry','#a-sub-industry','#a-country','#a-notes'].forEach((s) => { $(s).value = ''; });
       toast(`${inserted} lead${inserted === 1 ? '' : 's'} added`);
+      $('#f-q').value=''; $('#f-status').value=''; $('#f-segment').value=''; state.page=0;
+      await switchTab('leads');
       await refreshStats();
     } else {
       toast('No new leads were added', true);
     }
   } catch (err) { toast(err.message, true); }
 });
-$('#logout').addEventListener('click', lock);
+$('#logout').addEventListener('click', () => preview ? location.assign('/admin') : lock());
 $('#login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   state.token = $('#login-token').value.trim();
   try {
     await api('/stats');
-    localStorage.setItem('outreach_token', state.token);
+    sessionStorage.setItem('outreach_token', state.token);
     $('#login-token').value = '';
     $('#login-error').classList.add('hidden');
     await boot();
-  } catch {
-    $('#login-error').textContent = 'That PIN was rejected.';
+  } catch (err) {
+    state.token='';
+    sessionStorage.removeItem('outreach_token');
+    $('#login-error').textContent = err.message==='Unauthorized'?'That PIN was rejected.':'Could not open the workspace. Check Worker health and database migrations.';
     $('#login-error').classList.remove('hidden');
   }
 });
 
-if (state.token) {
-  boot();
+initStudio();
+if (state.token || preview) {
+  boot().catch(err=>toast(err.message,true));
 } else {
   $('#login').classList.remove('hidden');
 }
 
 /* Keep stats fresh while the tab is open. */
-setInterval(() => { if (state.token && !document.hidden) refreshStats(); }, 60000);
+setInterval(() => { if (state.token && !document.hidden) (state.tab==='pipeline'?loadOverview():refreshStats()).catch(e=>toast(e.message,true)); }, 60000);
 </script>
 </body>
 </html>

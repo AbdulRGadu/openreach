@@ -1,3 +1,4 @@
+import autopilotMigration from '../migrations/0012_autopilot.sql';
 import type { Env } from './env';
 import type { ProspectSegment } from './services/leadSegmentation';
 import schemaConvergenceMigration from '../migrations/0007_production_schema_convergence.sql';
@@ -169,6 +170,10 @@ async function ensureColumn(db: D1Database, table: keyof typeof REQUIRED_COLUMNS
 }
 
 async function applyRequiredSchema(env: Env): Promise<void> {
+  // A migrated deployment needs only the readiness check on a cold start.
+  if (await schemaIsReady(env.DB) && await env.DB.prepare(
+    "SELECT 1 FROM d1_migrations WHERE name=?1"
+  ).bind(MIGRATION_NAME).first()) return;
   const ensureColumns = async () => {
     for (const [table, columns] of Object.entries(REQUIRED_COLUMNS)) {
       for (const [name, definition] of Object.entries(columns)) {
@@ -215,7 +220,9 @@ async function applyRequiredSchema(env: Env): Promise<void> {
  * by the deployed code exists before serving API, queue, or scheduled work.
  */
 export async function ensureDraftingSchema(env: Env): Promise<void> {
-  readiness ??= applyRequiredSchema(env).catch((error) => {
+  readiness ??= applyRequiredSchema(env).then(async () => {
+    await env.DB.exec(formatD1ExecScript(autopilotMigration));
+  }).catch((error) => {
     readiness = null;
     throw error;
   });

@@ -10,6 +10,8 @@ export interface Env {
   CF_ACCOUNT_ID: string;
   AI_GATEWAY_ID: string;
   AI_PROVIDER: string;
+  AI_JSON_OBJECT_MODELS?: string;
+  AI_BYOK_ONLY?: string;
   DEFAULT_AI_MODEL: string;
   AVAILABLE_AI_MODELS: string;
   ZOHO_MAIL_BASE: string;
@@ -34,6 +36,7 @@ export interface Env {
   REPLY_BASED_OPT_OUT_ENABLED: string;
 
   // Secrets (wrangler secret / .dev.vars)
+  HUNTER_API_KEY?: string;
   API_KEY: string;
   DASHBOARD_PIN?: string;
   CF_AI_TOKEN: string;
@@ -50,5 +53,5 @@ export function intVar(value: string | undefined, fallback: number): number {
 }
 
 export function isDryRun(env: Env): boolean {
-  return env.DRY_RUN === 'true' || env.DRY_RUN === '1';
+  return env.DRY_RUN !== 'false';
 }

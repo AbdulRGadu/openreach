@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>From enquiry to quote · Covera Tech Limited</title>
+    <link rel="icon" href="/assets/mark.svg" />
+    <link rel="stylesheet" href="/studio.css" />
+    <style>
+      main {
+        max-width: 820px;
+        background: #fff;
+        padding: clamp(24px, 5vw, 58px);
+        margin: 28px auto;
+      }
+      header,
+      footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+      header {
+        color: var(--accent);
+        font-size: 17px;
+      }
+      h1 {
+        font-size: clamp(34px, 5vw, 54px);
+        letter-spacing: -0.04em;
+        line-height: 1.05;
+        margin: 40px 0 18px;
+        max-width: 560px;
+      }
+      p {
+        line-height: 1.6;
+        color: #46536d;
+        font-size: 16px;
+      }
+      ol {
+        padding: 0;
+        list-style: none;
+        margin: 28px 0;
+      }
+      li {
+        border-top: 1px solid var(--line);
+        display: grid;
+        grid-template-columns: 80px 1fr;
+        gap: 16px;
+        padding: 19px 0;
+      }
+      li strong {
+        color: var(--accent);
+        padding-top: 2px;
+      }
+      li p {
+        font-size: 15px;
+        margin-top: 6px;
+      }
+      footer {
+        background: #eaf0ff;
+        border-radius: 12px;
+        padding: 22px;
+        display: block;
+      }
+      footer p {
+        margin-top: 6px;
+      }
+      @media (max-width: 480px) {
+        main {
+          margin: 0 auto;
+        }
+        li {
+          grid-template-columns: 1fr;
+          gap: 4px;
+        }
+      }
+      @page {
+        size: A4;
+        margin: 14mm;
+      }
+      @media print {
+        main {
+          margin: 0;
+          padding: 0;
+        }
+        body {
+          background: white;
+        }
+        button {
+          display: none;
+        }
+        h1 {
+          font-size: 40px;
+        }
+        li {
+          grid-template-columns: 80px 1fr;
+          gap: 16px;
+        }
+        footer {
+          print-color-adjust: exact;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><strong>Covera Tech Limited</strong><button onclick="window.print()">Print or save PDF</button></header>
+      <h1>From a website enquiry to a quote</h1>
+      <p>
+        Suppose a customer needs a delivery from Ikeja to Lekki on Friday. Here’s how a website and a shared inbox
+        could work together, from the first request to the moment your team takes over.
+      </p>
+      <ol>
+        <li>
+          <strong>9:00 am</strong>
+          <div>
+            <h2>The customer asks for a quote</h2>
+            <p>
+              A short form collects pickup and delivery areas, parcel size, preferred date and a reply address. A
+              reference number keeps the request and later replies together.
+            </p>
+          </div>
+        </li>
+        <li>
+          <strong>9:01 am</strong>
+          <div>
+            <h2>The website confirms receipt</h2>
+            <p>
+              “Thanks for your request for Friday delivery from Ikeja to Lekki. Your reference is Q-104. Our dispatch
+              team will check availability and reply with a price. You can reply here to add details.”
+            </p>
+          </div>
+        </li>
+        <li>
+          <strong>9:01 am</strong>
+          <div>
+            <h2>Dispatch gets the details</h2>
+            <p>
+              The request goes into the team’s tracker with an owner, a due time and a link to the email thread. If
+              dispatch is unavailable, the request goes to a backup inbox.
+            </p>
+          </div>
+        </li>
+        <li>
+          <strong>9:30 am</strong>
+          <div>
+            <h2>Only open requests trigger a reminder</h2>
+            <p>
+              If the quote is still pending, the owner gets a reminder. Once a teammate confirms the price and
+              replies, the reminder stops. Nobody needs to copy the form into a spreadsheet.
+            </p>
+          </div>
+        </li>
+      </ol>
+      <footer>
+        <h2>What would this look like for your business?</h2>
+        <p>
+          Reply to Covera’s email with the type of request you receive most often and who should handle it. We can map
+          the steps around the tools you already use.
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>

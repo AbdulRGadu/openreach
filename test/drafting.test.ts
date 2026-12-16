@@ -215,11 +215,12 @@ test('draft prompt source carries structured strategy and strict repair requirem
   assert.equal(plan.strategy.buyer_persona, 'technical');
   const promptSource = readFileSync(new URL('../src/ai/prompts.ts', import.meta.url), 'utf8');
   assert.match(promptSource, /The workspace profile is the business identity/);
-  assert.match(promptSource, /4 to 7 readable paragraphs, 70 to 160 words/);
+  assert.match(promptSource, /4 to 7 readable paragraphs/);
+  assert.match(promptSource, /55 to 100 words/);
   assert.match(promptSource, /Never add a footer/);
   assert.match(promptSource, /Fix these checks/);
   assert.match(promptSource, /Use exactly this single CTA/);
-  assert.match(promptSource, /v5-workspace-profile/);
+  assert.match(promptSource, /v7-service-outcomes/);
   assert.match(promptSource, /Repair pass/);
 });
 

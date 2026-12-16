@@ -37,14 +37,15 @@ export const POSITIVE_CLASSIFICATIONS: ReadonlySet<string> = new Set([
 
 export const scoreResult = z.object({
   segment: z.enum(SEGMENTS),
-  fit_score: z.number().min(0).max(100),
+  fit_score: z.number().int().min(0).max(100),
   fit_reason: z.string().min(1).max(500),
-  pain_points: z.array(z.string().max(200)).max(5),
-});
+  pain_points: z.array(z.string().max(200)).max(3),
+}).strict();
 export type ScoreResult = z.infer<typeof scoreResult>;
 
 export const scoreJsonSchema = {
   type: 'object',
+  additionalProperties: false,
   properties: {
     segment: { type: 'string', enum: [...SEGMENTS] },
     fit_score: { type: 'integer', minimum: 0, maximum: 100 },
@@ -58,12 +59,13 @@ export const scoreJsonSchema = {
 
 export const draftResult = z.object({
   subject: z.string().min(1).max(120),
-  body: z.string().min(1),
-});
+  body: z.string().min(1).max(3000),
+}).strict();
 export type DraftResult = z.infer<typeof draftResult>;
 
 export const draftJsonSchema = {
   type: 'object',
+  additionalProperties: false,
   properties: {
     subject: { type: 'string' },
     body: { type: 'string' },
@@ -77,11 +79,12 @@ export const classifyResult = z.object({
   classification: z.enum(CLASSIFICATIONS),
   confidence: z.number().min(0).max(1),
   summary: z.string().max(500),
-});
+}).strict();
 export type ClassifyResult = z.infer<typeof classifyResult>;
 
 export const classifyJsonSchema = {
   type: 'object',
+  additionalProperties: false,
   properties: {
     classification: { type: 'string', enum: [...CLASSIFICATIONS] },
     confidence: { type: 'number', minimum: 0, maximum: 1 },
@@ -99,7 +102,7 @@ export const discoveryEnrichmentResult = z.object({
   industry: z.string().max(120),
   country: z.string().max(100),
   company_size: z.string().max(80),
-  company_fit_score: z.number().min(0).max(100),
+  company_fit_score: z.number().int().min(0).max(100),
   role_relevance_score: z.number().min(0).max(100),
   timing_signal_score: z.number().min(0).max(100),
   data_confidence: z.number().min(0).max(100),
@@ -119,6 +122,7 @@ const strings = { type: 'array', items: { type: 'string' }, maxItems: 6 } as con
 
 export const discoveryEnrichmentJsonSchema = {
   type: 'object',
+  additionalProperties: false,
   properties: {
     company_summary: { type: 'string' },
     industry: { type: 'string' },

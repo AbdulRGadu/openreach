@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import { isDryRun } from './env';
 
-export type ZohoErrorKind = 'auth' | 'rate' | 'transient' | 'permanent';
+export type ZohoErrorKind = 'uncertain' | 'auth' | 'rate' | 'transient' | 'permanent';
 export type ZohoErrorCode =
   | 'auth_failed'
   | 'rate_limited'
@@ -177,13 +177,16 @@ export async function sendMail(
     });
   } catch (err) {
     const description = err instanceof Error ? err.message : String(err);
-    throw new ZohoError('transient', 0, 'Zoho is temporarily unreachable', 'provider_unavailable', null, description);
+    throw new ZohoError('uncertain', 0, 'Zoho delivery could not be confirmed', 'provider_unavailable', null, description);
   }
 
   if (res.ok) {
     const json = (await res.json().catch(() => null)) as
       | { data?: { messageId?: string | number; mailId?: string } }
       | null;
+    if (!json?.data?.messageId && !json?.data?.mailId) {
+      throw new ZohoError('uncertain', res.status, 'Zoho did not return a message ID');
+    }
     return {
       dryRun: false,
       providerMessageId: json?.data?.messageId ? String(json.data.messageId) : null,

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>From prospect to quote request · Covera Tech Limited</title>
+    <link rel="icon" href="/assets/mark.svg" />
+    <link rel="stylesheet" href="/studio.css" />
+    <style>
+      main {
+        max-width: 820px;
+        background: #fff;
+        padding: clamp(24px, 5vw, 58px);
+        margin: 28px auto;
+      }
+      header,
+      footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+      header {
+        color: var(--accent);
+        font-size: 17px;
+      }
+      h1 {
+        font-size: clamp(34px, 5vw, 54px);
+        letter-spacing: -0.04em;
+        line-height: 1.05;
+        margin: 40px 0 18px;
+        max-width: 560px;
+      }
+      p {
+        line-height: 1.6;
+        color: #46536d;
+        font-size: 16px;
+      }
+      ol {
+        padding: 0;
+        list-style: none;
+        margin: 28px 0;
+      }
+      li {
+        border-top: 1px solid var(--line);
+        display: grid;
+        grid-template-columns: 80px 1fr;
+        gap: 16px;
+        padding: 19px 0;
+      }
+      li strong {
+        color: var(--accent);
+        padding-top: 2px;
+      }
+      li p {
+        font-size: 15px;
+        margin-top: 6px;
+      }
+      footer {
+        background: #eaf0ff;
+        border-radius: 12px;
+        padding: 22px;
+        display: block;
+      }
+      footer p {
+        margin-top: 6px;
+      }
+      @media (max-width: 480px) {
+        main {
+          margin: 0 auto;
+        }
+        li {
+          grid-template-columns: 1fr;
+          gap: 4px;
+        }
+      }
+      @page {
+        size: A4;
+        margin: 14mm;
+      }
+      @media print {
+        main {
+          margin: 0;
+          padding: 0;
+        }
+        body {
+          background: white;
+        }
+        button {
+          display: none;
+        }
+        h1 {
+          font-size: 40px;
+        }
+        li {
+          grid-template-columns: 80px 1fr;
+          gap: 16px;
+        }
+        footer {
+          print-color-adjust: exact;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><strong>Covera Tech Limited</strong><button onclick="window.print()">Print or save PDF</button></header>
+      <h1>From a retailer search to a quote request</h1>
+      <p>Imagine you run deliveries between Ikeja and Lekki. Instead of building a list each morning, you could start with a reply from a shop that wants a price. Here’s one possible conversation.</p>
+      <ol>
+        <li><strong>Find</strong><div>
+          <h2>Choose who you want to reach</h2>
+          <p>You tell us your routes and the deliveries you handle. The system looks for retailers in those areas, checks their business inboxes and skips anyone already contacted or opted out.</p>
+        </div></li>
+        <li><strong>Introduce</strong><div>
+          <h2>A short email explains your service</h2>
+          <p>“Hello, we collect parcels in Ikeja and deliver to Lekki. If your shop sends orders along that route, would you like our delivery rates?”</p>
+        </div></li>
+        <li><strong>Reply</strong><div>
+          <h2>An interested retailer can reply directly</h2>
+          <p>“Yes, please. We usually have eight small parcels ready on Fridays. How much would collection and delivery cost?”</p>
+        </div></li>
+        <li><strong>Quote</strong><div>
+          <h2>Your team takes over</h2>
+          <p>The reply arrives in your inbox with the original email. Outreach to that contact stops. Your team can confirm the route, quote a price and agree on pickup.</p>
+        </div></li>
+      </ol>
+      <footer>
+        <h2>Who would you like to hear from?</h2>
+        <p>Reply to Covera with the kind of customer you want and where you work. We can map the search and first email around your service. This illustration uses fictional messages. Replies depend on the recipient.</p>
+      </footer>
+    </main>
+  </body>
+</html>

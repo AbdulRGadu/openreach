@@ -1,14 +1,16 @@
+import { matchesCoveraDraft } from './ai/covera';
 import { recordEvent } from './db';
-import { intVar, type Env } from './env';
-import { addSuppression, isSuppressed } from './suppression';
+import { isDryRun, intVar, type Env } from './env';
+import { deliveryChecks, validCampaign } from './services/deliveryPolicy';
+import { addSuppression, isSuppressed, unsubTokenFor } from './suppression';
 import { deliveryTestEnabled, priorOutboundBlocksDelivery } from './services/deliveryTest';
 import type { LeadRow, MessageRow } from './types';
 import { dayString, isInSendWindow, secondsToNextWindowOpen, weekStartString } from './util/time';
-import { ensureFooter } from './util/text';
+import { ensureFooter, escapeHtml } from './util/text';
 import { isValidEmail } from './http';
 import { getAccessToken, sendMail, ZohoError } from './zoho';
 import { effectiveSenderDisplayName, effectiveSenderEmail, getOutreachSettings, safeSenderDisplayName } from './services/outreachSettings.ts';
-import { getCampaign, recordSequenceEvent } from './services/campaigns.ts';
+import { senderProfileSettings, getCampaign, getSenderProfile, recordSequenceEvent } from './services/campaigns.ts';
 import { getWorkspaceProfile, profileIssues } from './services/workspaceProfile.ts';
 
 export type SendOutcome =
@@ -183,7 +185,7 @@ export async function processSend(env: Env, messageId: string): Promise<SendOutc
     if (message.lead_id) await recordEvent(env.DB, message.lead_id, 'auto_send_blocked', { message_id: messageId, reason: 'human_approval_required' });
     return { action: 'ack', reason: 'human approval required' };
   }
-  const scheduleDelay = secondsUntilScheduled(message.scheduled_at);
+  const scheduleDelay = isDryRun(env) ? null : secondsUntilScheduled(message.scheduled_at);
   if (scheduleDelay !== null) {
     await markQueuedReason(env, messageId, 'Scheduled for delivery');
     return { action: 'retry', delaySeconds: scheduleDelay, reason: 'scheduled for later' };
@@ -201,6 +203,14 @@ export async function processSend(env: Env, messageId: string): Promise<SendOutc
     await markFailed(env, messageId, 'lead not found');
     return { action: 'ack', reason: 'lead not found' };
   }
+  if (lead.is_demo || ['not_interested','suppressed','failed'].includes(lead.status) || lead.email !== message.to_email ||
+      await env.DB.prepare("SELECT 1 FROM messages WHERE lead_id=?1 AND direction='inbound' LIMIT 1").bind(lead.id).first()) {
+    await markFailed(env,messageId,'Recipient changed, replied, or belongs to the demo');
+    return {action:'ack',reason:'ineligible recipient'};
+  }
+  const automatic = await env.DB.prepare(`SELECT a.revision, a.email, p.mode FROM automatic_outreach a
+    LEFT JOIN autopilot p ON p.revision=a.revision AND p.campaign_id=?2 WHERE a.message_id=?1`)
+    .bind(messageId,message.campaign_id).first<{revision:string; email:string; mode:string|null}>();
   const testDelivery = deliveryTestEnabled(lead);
   const snapshot = deliverySnapshot(message);
   const senderEmail = (snapshot.senderEmail || message.from_email || env.FROM_EMAIL || '').trim().toLowerCase();
@@ -220,13 +230,13 @@ export async function processSend(env: Env, messageId: string): Promise<SendOutc
   let campaign = null;
   if (message.campaign_id) {
     campaign = await getCampaign(env, message.campaign_id);
-    if (campaign.status !== 'active') {
+    if (!isDryRun(env) && campaign.status !== 'active') {
       await markQueuedReason(env, messageId, `Campaign is ${campaign.status}; resume it to send`, 900);
       await recordSequenceEvent(env, campaign.id, lead.id, message.id, 'send_deferred', { reason: `campaign_${campaign.status}` });
       return { action: 'retry', delaySeconds: 900, reason: `campaign is ${campaign.status}` };
     }
     const campaignDay = dayString(campaign.timezone);
-    if (campaign.start_date && campaignDay < campaign.start_date) {
+    if (!isDryRun(env) && campaign.start_date && campaignDay < campaign.start_date) {
       await markQueuedReason(env, messageId, 'Campaign has not started yet', 3600);
       await recordSequenceEvent(env, campaign.id, lead.id, message.id, 'send_deferred', { reason: 'campaign_not_started' });
       return { action: 'retry', delaySeconds: 3600, reason: 'campaign has not started' };
@@ -236,7 +246,7 @@ export async function processSend(env: Env, messageId: string): Promise<SendOutc
       await recordSequenceEvent(env, campaign.id, lead.id, message.id, 'send_blocked', { reason: 'campaign_ended' });
       return { action: 'ack', reason: 'campaign ended' };
     }
-    if (campaign.maximum_volume !== null) {
+    if (!isDryRun(env) && campaign.maximum_volume !== null) {
       const sent = await env.DB.prepare(`SELECT COUNT(*) AS n FROM messages WHERE campaign_id=?1 AND direction='outbound' AND status='sent'`).bind(campaign.id).first<{n:number}>();
       if ((sent?.n ?? 0) >= campaign.maximum_volume) {
         await markQueuedReason(env, messageId, 'Campaign volume cap reached; waiting for capacity', 86_400);
@@ -246,6 +256,17 @@ export async function processSend(env: Env, messageId: string): Promise<SendOutc
     }
   }
 
+  const automaticSender = automatic && campaign?.sender_profile_id ? await getSenderProfile(env,campaign.sender_profile_id) : null;
+  if (automatic && (automatic.mode !== 'live' || automatic.email !== lead.email || testDelivery ||
+      !campaign || !campaign.sender_profile_id || campaign.sender_profile_id !== message.sender_profile_id ||
+      !automaticSender || automaticSender.sender_email.toLowerCase()!==senderEmail || !validCampaign(campaign,automaticSender) ||
+      !matchesCoveraDraft(message,lead,campaign.initial_template,senderProfileSettings(automaticSender,campaign)) ||
+      !Object.values(deliveryChecks(env)).every(Boolean))) {
+    await env.DB.prepare(`UPDATE messages SET status='needs_review',sendability_status='needs_review',
+      status_reason='Autopilot authorization changed. Regenerate before sending.',updated_at=datetime('now')
+      WHERE id=?1 AND status='queued'`).bind(messageId).run();
+    return {action:'ack',reason:'automatic delivery disabled'};
+  }
   // Gate 1: suppression (final check - the list may have grown since approval).
   const suppressedReason = await isSuppressed(env.DB, lead.email, lead.domain);
   if (suppressedReason) {
@@ -282,6 +303,15 @@ export async function processSend(env: Env, messageId: string): Promise<SendOutc
     return { action: 'ack', reason: 'one-email rule' };
   }
 
+  if (isDryRun(env)) {
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE messages SET status='draft',scheduled_at=NULL,retry_at=NULL,provider_status='dry_run',
+        status_reason='Dry run complete. No email sent.',updated_at=datetime('now') WHERE id=?1 AND status='queued'`).bind(messageId),
+      env.DB.prepare("UPDATE leads SET status='drafted',next_action='review_and_approve_draft' WHERE id=?1 AND status='queued'").bind(lead.id),
+      env.DB.prepare("INSERT INTO lead_events(lead_id,event,detail) VALUES(?1,'dry_run',?2)").bind(lead.id,JSON.stringify({message_id:messageId})),
+    ]);
+    return {action:'ack',reason:'dry run complete'};
+  }
   // Gate 3: business-hours send window (UTC unless configured otherwise).
   const sendEnv = campaign ? { ...env, SEND_WINDOW: campaign.send_window, SEND_DAYS: campaign.send_days, TIMEZONE: campaign.timezone } : env;
   if (!isInSendWindow(sendEnv)) {
@@ -292,9 +322,10 @@ export async function processSend(env: Env, messageId: string): Promise<SendOutc
   }
 
   // Gate 4: daily cap, taken atomically.
-  const day = dayString(sendEnv.TIMEZONE);
-  // A campaign's selected daily plan is an explicit override of the organisation default.
-  const cap = campaign ? campaign.daily_cap : snapshot.batchDailyCap || intVar(env.DAILY_SEND_CAP, 10);
+  const day = dayString(env.TIMEZONE);
+  const campaignDay = dayString(sendEnv.TIMEZONE);
+  const globalCap = intVar(env.DAILY_SEND_CAP, 10);
+  const cap = Math.min(globalCap, snapshot.batchDailyCap || globalCap);
   if (!(await takeDailySlot(env, day, cap))) {
     const delay = clampDelay(secondsToNextWindowOpen(sendEnv));
     await markQueuedReason(env, messageId, 'Daily send cap reached; waiting for the next window', delay);
@@ -302,7 +333,7 @@ export async function processSend(env: Env, messageId: string): Promise<SendOutc
     return { action: 'retry', delaySeconds: delay, reason: 'daily cap reached' };
   }
   let campaignSlotTaken = false;
-  if (campaign && !(await takeCampaignDailySlot(env, campaign.id, day, weekStartString(sendEnv.TIMEZONE), campaign.daily_cap))) {
+  if (campaign && !(await takeCampaignDailySlot(env, campaign.id, campaignDay, weekStartString(sendEnv.TIMEZONE), campaign.daily_cap))) {
     await decrementCounter(env, day);
     await markQueuedReason(env, messageId, 'Campaign daily cap reached; waiting for the next window', clampDelay(secondsToNextWindowOpen(sendEnv)));
     await recordSequenceEvent(env, campaign.id, lead.id, message.id, 'send_deferred', { reason: 'campaign_daily_cap' });
@@ -313,13 +344,13 @@ export async function processSend(env: Env, messageId: string): Promise<SendOutc
 
   // Gate 5: per-domain courtesy cap (don't pile onto one company). The slot
   // is reserved atomically so concurrent queue consumers cannot exceed it.
-  const weekStart = weekStartString(sendEnv.TIMEZONE);
+  const weekStart = weekStartString(env.TIMEZONE);
   let domainSlotTaken = false;
   if (!testDelivery) {
     const domainCap = campaign ? Math.min(intVar(env.DOMAIN_WEEKLY_CAP, 2), campaign.domain_weekly_cap) : intVar(env.DOMAIN_WEEKLY_CAP, 2);
     if (!(await takeDomainSlot(env, weekStart, lead.domain, domainCap))) {
       await decrementCounter(env, day);
-      if (campaignSlotTaken && campaign) await decrementCampaignDailyCounter(env, campaign.id, day);
+      if (campaignSlotTaken && campaign) await decrementCampaignDailyCounter(env, campaign.id, campaignDay);
       await markQueuedReason(env, messageId, 'Recipient domain courtesy cap reached; retrying next week', clampDelay(86_400));
       await recordEvent(env.DB, lead.id, 'send_deferred', { message_id: messageId, reason: 'domain_cap' });
       return { action: 'retry', delaySeconds: clampDelay(86_400), reason: 'domain weekly cap' };
@@ -332,18 +363,35 @@ export async function processSend(env: Env, messageId: string): Promise<SendOutc
     .prepare(
       `UPDATE messages SET status = 'sending', attempts = attempts + 1, last_attempt_at = datetime('now'),
           status_reason = 'Sending through Zoho', updated_at = datetime('now')
-       WHERE id = ?1 AND status = 'queued'`
+       WHERE id = ?1 AND status = 'queued'
+         AND (?7 IS NULL OR EXISTS (SELECT 1 FROM campaigns WHERE id=?7 AND status='active'))
+         AND EXISTS (SELECT 1 FROM leads WHERE id=?3 AND email=?4 AND status NOT IN ('suppressed','not_interested','failed'))
+         AND (?2 IS NULL OR EXISTS (SELECT 1 FROM autopilot WHERE revision=?2 AND mode='live'))
+         AND NOT EXISTS (SELECT 1 FROM messages r WHERE r.lead_id=?3 AND r.direction='inbound')
+         AND NOT EXISTS (SELECT 1 FROM suppression WHERE (kind='email' AND value=?4) OR (kind='domain' AND value=?5))
+         AND (?6 IS NULL OR (SELECT count(*) FROM messages WHERE campaign_id=?7 AND status IN ('sent','sending','send_unknown')) < ?6)`
     )
-    .bind(messageId)
+    .bind(messageId,automatic?.revision ?? null,lead.id,lead.email,lead.domain,campaign?.maximum_volume ?? null,message.campaign_id)
     .run();
   if ((claim.meta.changes ?? 0) === 0) {
     await decrementCounter(env, day);
-    if (campaignSlotTaken && campaign) await decrementCampaignDailyCounter(env, campaign.id, day);
+    if (campaignSlotTaken && campaign) await decrementCampaignDailyCounter(env, campaign.id, campaignDay);
     if (domainSlotTaken) await decrementDomainCounter(env, weekStart, lead.domain);
-    return { action: 'ack', reason: 'claimed elsewhere' };
+    await env.DB.prepare("UPDATE messages SET status='failed',status_reason='Delivery permission or capacity changed' WHERE id=?1 AND status='queued'").bind(messageId).run();
+    return { action: 'ack', reason: 'claim declined' };
   }
 
-  const finalBody = ensureFooter(message.body ?? '', snapshot.footerHtml ?? (await getOutreachSettings(env.DB)).footerHtml);
+  let finalBody = ensureFooter(message.body ?? '', snapshot.footerHtml ?? (await getOutreachSettings(env.DB)).footerHtml);
+  const footer = [];
+  if (env.PHYSICAL_ADDRESS) footer.push(escapeHtml(env.PHYSICAL_ADDRESS));
+  if (env.REPLY_BASED_OPT_OUT_ENABLED === 'true') footer.push('To stop these emails, reply “stop”.');
+  if (deliveryChecks(env)['Public unsubscribe link'] && (automatic || env.VISIBLE_UNSUBSCRIBE_URL_ENABLED === 'true')) {
+    const url = new URL('/unsubscribe',env.PUBLIC_BASE_URL);
+    url.searchParams.set('l',lead.id);
+    url.searchParams.set('t',await unsubTokenFor(env,lead.id));
+    footer.push('<a href="' + escapeHtml(url.href) + '">Unsubscribe</a>');
+  }
+  if (footer.length) finalBody += '<p style="font:12px/1.6 Arial;color:#555">' + footer.join('<br>') + '</p>';
   const subject = message.subject ?? `${workspace.businessName}: a practical idea`;
   const settings = await getOutreachSettings(env.DB);
   const senderDisplayName = safeSenderDisplayName(snapshot.senderDisplayName || message.sender_display_name, effectiveSenderDisplayName(settings, env, workspace.businessName));
@@ -382,7 +430,13 @@ export async function processSend(env: Env, messageId: string): Promise<SendOutc
     }
     return { action: 'sent', dryRun: sent.dryRun };
   } catch (err) {
-    if (err instanceof ZohoError && err.kind === 'permanent') {
+    if (!(err instanceof ZohoError) || err.kind === 'uncertain' || err.status >= 500) {
+      await env.DB.prepare(`UPDATE messages SET status='send_unknown',sendability_status='blocked',
+        status_reason='Check Zoho Sent before retrying',next_action='manual_review',updated_at=datetime('now')
+        WHERE id=?1 AND status='sending'`).bind(messageId).run();
+      return {action:'ack',reason:'delivery uncertain'};
+    }
+    if (err.kind === 'permanent') {
       const recipientFailure = err.code === 'invalid_recipient';
       const operatorReason = recipientFailure
         ? 'Recipient address was rejected; verify the address before retrying'
@@ -403,7 +457,7 @@ export async function processSend(env: Env, messageId: string): Promise<SendOutc
         .run();
       if (recipientFailure) await addSuppression(env.DB, 'email', lead.email, 'hard_bounce', messageId);
       await decrementCounter(env, day);
-      if (campaignSlotTaken && campaign) await decrementCampaignDailyCounter(env, campaign.id, day);
+      if (campaignSlotTaken && campaign) await decrementCampaignDailyCounter(env, campaign.id, campaignDay);
       if (domainSlotTaken) await decrementDomainCounter(env, weekStart, lead.domain);
       await recordEvent(env.DB, lead.id, 'send_failed', { message_id: messageId, kind: err.code });
       if (campaign) {
@@ -426,7 +480,7 @@ export async function processSend(env: Env, messageId: string): Promise<SendOutc
         : 'Zoho is temporarily unavailable; retry scheduled';
     await revertToQueued(env, messageId, messageText, errorCode, retryAt, reason);
     await decrementCounter(env, day);
-    if (campaignSlotTaken && campaign) await decrementCampaignDailyCounter(env, campaign.id, day);
+    if (campaignSlotTaken && campaign) await decrementCampaignDailyCounter(env, campaign.id, campaignDay);
     if (domainSlotTaken) await decrementDomainCounter(env, weekStart, lead.domain);
     await recordEvent(env.DB, lead.id, 'send_failed', { message_id: messageId, kind });
     return { action: 'retry', delaySeconds: clampDelay(retrySeconds), reason };

@@ -129,6 +129,7 @@ export interface LeadRow {
   sales_stage: string;
   next_action: string | null;
   delivery_test: number;
+  is_demo?: number;
   created_at: string;
   updated_at: string;
 }

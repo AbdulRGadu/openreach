@@ -1,5 +1,6 @@
 import { recordEvent } from './db';
 import type { Env } from './env';
+import { runAutopilot } from './services/autopilot';
 import { advancePipeline } from './pipeline';
 import { getCampaign, getSenderProfile, recordSequenceEvent, renderCampaignTemplate, senderProfileSettings } from './services/campaigns';
 import { isSuppressed } from './suppression';
@@ -15,6 +16,7 @@ const ADVANCER_CRON = '0 7-15/2 * * 1-5';
 
 export async function runScheduled(controller: ScheduledController, env: Env): Promise<void> {
   if (controller.cron === ADVANCER_CRON) {
+    await runAutopilot(env);
     const result = await advancePipeline(env);
     if (result.scored || result.drafted || result.errors.length) {
       console.log(
@@ -66,16 +68,16 @@ async function sweep(env: Env): Promise<void> {
     .all<{ id: string }>();
   for (const row of stragglers.results) {
     try {
-      await env.SEND_QUEUE.send({ type: 'send', messageId: row.id });
-      await env.DB
+      const claim = await env.DB
         .prepare(
           `UPDATE messages SET status = 'queued', updated_at = datetime('now')
            WHERE id = ?1 AND status = 'approved'`
         )
         .bind(row.id)
         .run();
+      if (claim.meta.changes) await env.SEND_QUEUE.send({ type:'send',messageId:row.id });
     } catch {
-      // try again next sweep
+      await env.DB.prepare("UPDATE messages SET status='approved' WHERE id=?1 AND status='queued'").bind(row.id).run();
     }
   }
 

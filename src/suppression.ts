@@ -64,7 +64,7 @@ export async function handleUnsubscribe(request: Request, env: Env): Promise<Res
   const token = url.searchParams.get('t') ?? '';
   const notFound = () => new Response('Not found', { status: 404 });
 
-  if (!leadId || !token || leadId.length > 64 || token.length > 64) return notFound();
+  if (!env.UNSUB_SECRET || !leadId || !token || leadId.length > 64 || token.length > 64) return notFound();
   const expected = await unsubTokenFor(env, leadId);
   if (!(await safeEqualStrings(token, expected))) return notFound();
 

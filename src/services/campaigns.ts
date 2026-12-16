@@ -44,10 +44,17 @@ function sendStartTime(value: unknown, fallback = '09:00'): string {
   return result;
 }
 
+function campaignTimezone(value: unknown) {
+  const timezone = normalizeText(value,80) || 'Africa/Lagos';
+  try { new Intl.DateTimeFormat('en',{timeZone:timezone}); }
+  catch { throw new HttpError(400,'Choose a valid time zone such as Africa/Lagos'); }
+  return timezone;
+}
+
 function sendDays(value: unknown, fallback = '1,2,3,4,5'): string {
   const result = normalizeText(value, 30) || fallback;
   const values = [...new Set(result.split(',').map((part) => Number(part.trim())).filter((n) => Number.isInteger(n) && n >= 1 && n <= 7))];
-  if (!values.length) throw new HttpError(400, 'sendDays must contain weekdays 1 through 7');
+  if (!/^[1-7](?:,\s*[1-7])*$/.test(result) || !values.length) throw new HttpError(400, 'sendDays must contain weekdays 1 through 7');
   return values.join(',');
 }
 
@@ -181,7 +188,7 @@ export async function handleCampaignsList(env: Env): Promise<Response> {
   const rows = await env.DB.prepare(
     `SELECT c.*, p.name AS sender_profile_name,
       COUNT(cl.lead_id) AS audience_count,
-      SUM(CASE WHEN cl.status = 'sent' THEN 1 ELSE 0 END) AS sent_count,
+      (SELECT COUNT(*) FROM messages m WHERE m.campaign_id=c.id AND m.direction='outbound' AND m.status='sent') AS sent_count,
       SUM(CASE WHEN cl.status = 'replied' THEN 1 ELSE 0 END) AS replied_count,
       (SELECT COUNT(*) FROM messages m WHERE m.campaign_id = c.id AND m.direction='outbound' AND m.status='queued') AS queued_count,
       (SELECT COUNT(*) FROM messages m WHERE m.campaign_id = c.id AND m.direction='outbound' AND m.status IN ('needs_review','failed','send_unknown')) AS attention_count,
@@ -201,7 +208,7 @@ export async function handleCampaignPost(body: Record<string, unknown>, env: Env
   if (!CAMPAIGN_STATUSES.has(status)) throw new HttpError(400, 'Invalid campaign status');
   const values = {
     objective: normalizeMultiline(body.objective, 500) || null, owner: normalizeText(body.ownerLabel, 100) || null,
-    notes: normalizeMultiline(body.notes, 3000) || null, timezone: normalizeText(body.timezone, 80) || 'UTC',
+    notes: normalizeMultiline(body.notes, 3000) || null, timezone: campaignTimezone(body.timezone),
     start: normalizeText(body.startDate, 20) || null, end: normalizeText(body.endDate, 20) || null,
     autoSend: 0, followUp: bool(body.followUpEnabled, true), delay: positive(body.followUpDelayBusinessDays, 4, 1, 14),
     window: sendWindow(body.sendWindow), startTime: sendStartTime(body.sendStartTime), interval: positive(body.sendIntervalMinutes, 2, 1, 60), days: sendDays(body.sendDays), daily: positive(body.dailyCap, 10, 1, 500), domain: positive(body.domainWeeklyCap, 2, 1, 50),
@@ -232,7 +239,7 @@ export async function handleCampaignPatch(id: string, body: Record<string, unkno
   const max = body.maximumVolume === undefined ? current.maximum_volume : body.maximumVolume === '' ? null : positive(body.maximumVolume, 1, 1, 100000);
   await env.DB.prepare(
     `UPDATE campaigns SET name=?1,status=?2,objective=?3,owner_label=?4,notes=?5,sender_profile_id=?6,timezone=?7,start_date=?8,end_date=?9,auto_send=?10,follow_up_enabled=?11,follow_up_delay_business_days=?12,send_window=?13,send_start_time=?14,send_interval_minutes=?15,send_days=?16,daily_cap=?17,domain_weekly_cap=?18,maximum_volume=?19,quality_policy=?20,tone=?21,offer=?22,cta=?23,sector_angle=?24,initial_template=?25,follow_up_template=?26,updated_at=datetime('now') WHERE id=?27`
-  ).bind(normalizeText(body.name ?? current.name, 140),status,normalizeMultiline(body.objective ?? current.objective,500)||null,normalizeText(body.ownerLabel ?? current.owner_label,100)||null,normalizeMultiline(body.notes ?? current.notes,3000)||null,profile.id,normalizeText(body.timezone ?? current.timezone,80)||'UTC',normalizeText(body.startDate ?? current.start_date,20)||null,normalizeText(body.endDate ?? current.end_date,20)||null,autoSend,follow,positive(body.followUpDelayBusinessDays,current.follow_up_delay_business_days,1,14),window,startTime,interval,days,daily,domain,max,policy(body.qualityPolicy ?? current.quality_policy),normalizeText(body.tone ?? current.tone,200)||null,normalizeText(body.offer ?? current.offer,220)||null,normalizeText(body.cta ?? current.cta,220)||null,normalizeText(body.sectorAngle ?? current.sector_angle,400)||null,normalizeMultiline(body.initialTemplate ?? current.initial_template,5000)||null,normalizeMultiline(body.followUpTemplate ?? current.follow_up_template,5000)||null,id).run();
+  ).bind(normalizeText(body.name ?? current.name, 140),status,normalizeMultiline(body.objective ?? current.objective,500)||null,normalizeText(body.ownerLabel ?? current.owner_label,100)||null,normalizeMultiline(body.notes ?? current.notes,3000)||null,profile.id,campaignTimezone(body.timezone ?? current.timezone),normalizeText(body.startDate ?? current.start_date,20)||null,normalizeText(body.endDate ?? current.end_date,20)||null,autoSend,follow,positive(body.followUpDelayBusinessDays,current.follow_up_delay_business_days,1,14),window,startTime,interval,days,daily,domain,max,policy(body.qualityPolicy ?? current.quality_policy),normalizeText(body.tone ?? current.tone,200)||null,normalizeText(body.offer ?? current.offer,220)||null,normalizeText(body.cta ?? current.cta,220)||null,normalizeText(body.sectorAngle ?? current.sector_angle,400)||null,normalizeMultiline(body.initialTemplate ?? current.initial_template,5000)||null,normalizeMultiline(body.followUpTemplate ?? current.follow_up_template,5000)||null,id).run();
   await env.DB.prepare(`INSERT INTO campaign_send_policies (campaign_id,send_days,send_window,daily_cap,domain_weekly_cap,maximum_volume,updated_at) VALUES (?1,?2,?3,?4,?5,?6,datetime('now')) ON CONFLICT(campaign_id) DO UPDATE SET send_days=excluded.send_days,send_window=excluded.send_window,daily_cap=excluded.daily_cap,domain_weekly_cap=excluded.domain_weekly_cap,maximum_volume=excluded.maximum_volume,updated_at=excluded.updated_at`).bind(id,days,window,daily,domain,max).run();
   return jsonResponse({ ok: true, campaign: await getCampaign(env,id) });
 }

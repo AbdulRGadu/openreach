@@ -1,5 +1,5 @@
 import { recordEvent } from './db';
-import type { Env } from './env';
+import { isDryRun, type Env } from './env';
 import { HttpError, jsonResponse, normalizeMultiline, normalizeText } from './http';
 import { getLead } from './leads';
 import { autoRepairStoredDraft } from './pipeline';
@@ -155,6 +155,13 @@ async function assertEligibleToSend(env: Env, message: MessageRow): Promise<Lead
   if (message.direction !== 'outbound') throw new HttpError(409, 'Not an outbound message');
   if (!message.lead_id) throw new HttpError(409, 'Message has no lead');
   const lead = await getLead(env, message.lead_id);
+  if (await env.DB.prepare(`SELECT 1 FROM automatic_outreach a WHERE message_id=?1 AND NOT EXISTS
+    (SELECT 1 FROM autopilot p WHERE p.revision=a.revision AND p.mode='live')`).bind(message.id).first()) {
+    throw new HttpError(409,'Autopilot settings changed. Regenerate this draft before manual approval.');
+  }
+  if (lead.is_demo || lead.email !== message.to_email) throw new HttpError(409,'Recipient changed or belongs to the demo');
+  if (await env.DB.prepare("SELECT 1 FROM messages WHERE lead_id=?1 AND direction='inbound' LIMIT 1").bind(lead.id).first())
+    throw new HttpError(409,'A reply ended this sequence');
   const suppressedReason = await isSuppressed(env.DB, lead.email, lead.domain);
   if (suppressedReason) throw new HttpError(409, `Lead is suppressed (${suppressedReason})`);
   if (['suppressed', 'failed', 'not_interested'].includes(lead.status)) {
@@ -212,13 +219,23 @@ function requiresAutomatedRepair(message: MessageRow, quality: ReturnType<typeof
   return message.draft_quality_status !== 'passed' || !quality.valid;
 }
 
-export async function handleMessageApprove(id: string, env: Env): Promise<Response> {
+export async function handleMessageApprove(id: string, env: Env, automatic?: {revision:string; subject:string; body:string}): Promise<Response> {
   const message = await getMessage(env, id);
   if (!['draft', 'needs_review'].includes(message.status)) {
     throw new HttpError(409, `Cannot approve a message in status '${message.status}'`);
   }
   const lead = await assertEligibleToSend(env, message);
   const quality = await currentQuality(env, message, lead);
+  if (automatic) {
+    if (message.status !== 'draft' || message.subject !== automatic.subject || message.body !== automatic.body ||
+        message.sequence_step !== 1 || quality.warnings.length || requiresAutomatedRepair(message, quality) ||
+        lead.is_demo || lead.delivery_test || lead.status !== 'drafted' || message.to_email !== lead.email)
+      throw new HttpError(409, 'Automatic approval requires an unchanged, passing first email');
+    const grant = await env.DB.prepare(`INSERT INTO automatic_outreach (message_id,revision,email,domain)
+      SELECT ?1,revision,?2,?3 FROM autopilot WHERE revision=?4 AND mode='live' AND campaign_id=?5 AND threshold<=?6`)
+      .bind(id,lead.email,lead.domain,automatic.revision,message.campaign_id,lead.fit_score).run();
+    if (!grant.meta.changes) throw new HttpError(409,'Autopilot settings changed');
+  }
   if (requiresAutomatedRepair(message, quality)) {
     const repaired = await autoRepairStoredDraft(env, message, lead);
     if (!repaired.automation.quality.valid) {
@@ -239,31 +256,37 @@ export async function handleMessageApprove(id: string, env: Env): Promise<Respon
   const claim = await env.DB
     .prepare(
       `UPDATE messages SET status = 'approved', sendability_status = 'sendable', status_reason = 'Approved; waiting for queue delivery', next_action='send_approved_email', updated_at = datetime('now')
-       WHERE id = ?1 AND status IN ('draft','needs_review')`
+       WHERE id = ?1 AND status IN ('draft','needs_review') AND body=?2 AND subject=?3`
     )
-    .bind(id)
+    .bind(id,message.body,message.subject)
     .run();
   if ((claim.meta.changes ?? 0) === 0) throw new HttpError(409, 'Draft changed concurrently');
-  await recordEvent(env.DB, lead.id, 'approved', { message_id: id });
+  await recordEvent(env.DB, lead.id, 'approved', { message_id: id, automatic:!!automatic });
 
   let queued = false;
   try {
-    await env.SEND_QUEUE.send({ type: 'send', messageId: id });
     await env.DB
       .prepare(`UPDATE messages SET status = 'queued', sendability_status = 'sendable', status_reason = 'Queued for delivery', updated_at = datetime('now') WHERE id = ?1 AND status = 'approved'`)
       .bind(id)
       .run();
+    if (isDryRun(env)) {
+      const outcome=await processSend(env,id);
+      if(outcome.action==='ack' && outcome.reason==='dry run complete') return jsonResponse({ok:true,queued:false,dryRun:true});
+      throw new HttpError(409,'Dry run blocked. Check the queue and sender settings.');
+    }
+    await env.SEND_QUEUE.send({ type: 'send', messageId: id });
     queued = true;
     await recordEvent(env.DB, lead.id, 'enqueued', { message_id: id });
-  } catch {
-    // Stays 'approved'; the sweeper cron re-enqueues stragglers.
+  } catch (error) {
+    if (error instanceof HttpError || isDryRun(env)) throw error;
+    if (!queued) await env.DB.prepare("UPDATE messages SET status='approved' WHERE id=?1 AND status='queued'").bind(id).run();
   }
   await env.DB
     .prepare(
       `UPDATE leads SET status = 'queued', sales_stage = 'approved_to_send',
-         next_action = 'send_approved_email', updated_at = datetime('now') WHERE id = ?1`
+         next_action = 'send_approved_email', updated_at = datetime('now') WHERE id = ?1 AND status='drafted' AND EXISTS (SELECT 1 FROM messages WHERE id=?2 AND status IN ('queued','approved'))`
     )
-    .bind(lead.id)
+    .bind(lead.id,id)
     .run();
   return jsonResponse({ ok: true, queued });
 }
@@ -287,6 +310,19 @@ export async function handleMessagesQueue(body: Record<string, unknown>, env: En
   if (!Number.isInteger(interval) || interval < 1 || interval > 60) throw new HttpError(400, 'intervalMinutes must be between 1 and 60');
   const dailyCap = Number(body.dailyCap ?? ids.length);
   if (!Number.isInteger(dailyCap) || dailyCap < 1 || dailyCap > 500) throw new HttpError(400, 'dailyCap must be between 1 and 500');
+  if (isDryRun(env)) {
+    const rehearsed:string[]=[];
+    const blocked:{id:string;reason:string}[]=[];
+    for(const id of ids){
+      try {
+        const response=await handleMessageApprove(id,env);
+        const result=await response.json<{dryRun?:boolean}>();
+        if(result.dryRun)rehearsed.push(id);
+        else blocked.push({id,reason:'Review required'});
+      }catch(e){blocked.push({id,reason:e instanceof HttpError?e.message:'Dry run failed'})}
+    }
+    return jsonResponse({ok:true,dryRun:true,rehearsed,queued:[],blocked});
+  }
   const start = batchScheduleStart(body.scheduledAt);
   const queued: Array<{ id: string; scheduledAt: string }> = [];
   const blocked: Array<{ id: string; reason: string }> = [];
@@ -473,14 +509,15 @@ export async function handleSendNow(id: string, env: Env): Promise<Response> {
     await env.DB
       .prepare(
         `UPDATE leads SET status = 'queued', sales_stage = 'approved_to_send',
-           next_action = 'send_approved_email', updated_at = datetime('now') WHERE id = ?1`
+           next_action = 'send_approved_email', updated_at = datetime('now') WHERE id = ?1 AND status='drafted' AND EXISTS (SELECT 1 FROM messages WHERE id=?2 AND status IN ('queued','approved'))`
       )
-      .bind(lead.id)
+      .bind(lead.id,id)
       .run();
     await recordEvent(env.DB, lead.id, 'approved', { message_id: id, via: 'send_now' });
   }
 
   const outcome = await processSend(env, id);
+  if (outcome.action==='ack' && outcome.reason==='dry run complete') return jsonResponse({ok:true,sent:false,dryRun:true});
   if (outcome.action === 'sent') {
     return jsonResponse({ ok: true, sent: true, dryRun: outcome.dryRun });
   }

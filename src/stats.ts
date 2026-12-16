@@ -74,7 +74,7 @@ export async function handleStats(env: Env): Promise<Response> {
   ).first<{ n: number }>();
   const repliesNeedingAction = await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM messages WHERE direction='inbound' AND status='received'
-       AND COALESCE(next_action,'manual_review') NOT IN ('no_action','auto_reply')`
+       AND COALESCE(next_action,'manual_review') NOT IN ('no_action','auto_reply','do_not_contact','suppress_immediately')`
   ).first<{ n: number }>();
   const campaigns = await env.DB.prepare(
     `SELECT SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active,
@@ -97,7 +97,16 @@ export async function handleStats(env: Env): Promise<Response> {
      ) ORDER BY COALESCE(m.retry_at,m.updated_at) ASC LIMIT 20`
   ).all();
 
+  const activity = await env.DB.prepare(`
+    SELECT day, SUM(sent) AS sent, SUM(replies) AS replies, SUM(leads) AS leads FROM (
+      SELECT date(sent_at) AS day, 1 AS sent, 0 AS replies, 0 AS leads FROM messages
+        WHERE direction='outbound' AND status='sent' AND sent_at >= date('now','-29 days')
+      UNION ALL SELECT date(created_at),0,1,0 FROM messages
+        WHERE direction='inbound' AND status='received' AND created_at>=date('now','-29 days')
+      UNION ALL SELECT date(created_at),0,0,1 FROM leads WHERE created_at>=date('now','-29 days')
+    ) GROUP BY day ORDER BY day`).all();
   return jsonResponse({
+    activity: activity.results,
     ok: true,
     pipeline,
     sendsToday: counter?.count ?? 0,

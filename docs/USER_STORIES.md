@@ -4,19 +4,19 @@ Each story has a visible path in the dashboard and a deterministic verification 
 
 ## 1. See what needs attention
 
-**As an operator, I want the Overview to tell me what is blocked, queued, or waiting so I can act without guessing.**
+**As an operator, I want to see activity, pending work and Autopilot status at a glance.**
 
-- UI path: `Overview` → metric cards → `Needs attention` table → `Open draft` or `Open queue`.
+- UI path: `Overview` → activity totals → `Needs attention` table → `Open draft` or `Open queue`.
 - API path: `GET /api/overview`.
-- Confirm: queue totals, next scheduled message, warning reason, and next action agree with the underlying message state.
+- Confirm: the period changes the chart and historical totals. The queue remains current. Open Send queue to check scheduled times.
 
 ## 2. Import and assign an audience
 
 **As an operator, I want to add leads once and assign them to a campaign without creating duplicates.**
 
-- UI path: `Add lead` → paste CSV/TSV or mixed text → save → `Overview` → select leads → `Assign`.
+- UI path: `Add leads` → Import multiple leads → paste CSV/TSV or mixed text → save → `Leads` → select leads → `Assign`.
 - API path: `POST /api/leads`, `POST /api/campaigns/:id/leads`.
-- Confirm: the lead table shows the segment, status, source, and campaign assignment.
+- Confirm: the lead table shows segment, fit and status. Open the campaign to confirm the audience.
 
 ## 3. Generate and approve safe drafts
 
@@ -46,7 +46,7 @@ Each story has a visible path in the dashboard and a deterministic verification 
 
 **As an operator, I want sent history and human-approved reply actions to be separate from drafts.**
 
-- UI path: `Sent` → inspect immutable sent body; `Replies` → classify → `Draft reply`, `Suppress`, or stage action.
+- UI path: `Sent` → inspect immutable sent body; `Replies` → classify → `Copy reply`, `Mark handled`, `Suppress`, or stage action.
 - API path: `GET /api/messages?status=sent`, `GET /api/replies`.
 - Confirm: a sent message never returns to Drafts and suggested replies are never auto-sent.
 

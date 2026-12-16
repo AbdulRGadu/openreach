@@ -112,7 +112,7 @@ export function normalizeEmailBody(body: string): string {
 
 export function buildFooter(): string { return ''; }
 
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text.replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]!);
 }
 

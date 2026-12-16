@@ -53,7 +53,7 @@ export async function handleLeadsPost(body: Record<string, unknown>, env: Env): 
   if (rawLeads.length > 100) {
     throw new HttpError(400, 'Max 100 leads per batch');
   }
-  const allowDuplicates = body.allowDuplicates === true;
+
 
   const prepared = rawLeads.map(prepareLead);
   const validEmails = [...new Set(prepared.filter((p) => p.valid).map((p) => p.email))];
@@ -91,7 +91,7 @@ export async function handleLeadsPost(body: Record<string, unknown>, env: Env): 
       results.push({ email: p.email, result: 'suppressed' });
       continue;
     }
-    if ((!allowDuplicates && existingEmails.has(p.email)) || seenInBatch.has(p.email)) {
+    if (existingEmails.has(p.email) || seenInBatch.has(p.email)) {
       results.push({ email: p.email, result: 'duplicate_email' });
       continue;
     }
@@ -231,6 +231,9 @@ export async function handleLeadPatch(id: string, body: Record<string, unknown>,
       .bind(id)
       .run();
     await recordEvent(env.DB, id, 'status_changed', { to: 'scored', by: 'manual_reactivate' });
+  } else if (action === 'resolve_replies') {
+    await env.DB.prepare("UPDATE messages SET next_action='no_action' WHERE direction='inbound' AND lead_id=?1 AND status='received'").bind(id).run();
+    await recordEvent(env.DB,id,'replies_resolved');
   } else if (action === 'create_demo_task') {
     await updateSalesAction(env, id, 'meeting_requested', 'demo_task_created', 'ask_availability', action);
   } else if (action === 'mark_demo_interested') {
@@ -242,6 +245,7 @@ export async function handleLeadPatch(id: string, body: Record<string, unknown>,
   } else if (action === 'add_second_batch') {
     await updateSalesAction(env, id, lead.status, 'second_batch_selected', 'manual_review', action);
   } else if (action === 'mark_not_interested') {
+    await addSuppression(env.DB,'email',lead.email,'not_interested');
     await updateSalesAction(env, id, 'not_interested', 'do_not_contact', 'do_not_contact', action);
   } else if (action === 'suppress') {
     await addSuppression(env.DB, 'email', lead.email, 'manual');

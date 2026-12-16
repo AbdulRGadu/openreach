@@ -208,6 +208,9 @@ function replyEnvelope(lead: LeadRow | null, message: MessageRow, duplicate: boo
 
 /** Exact n8n ingress endpoint. It uses a dedicated secret, not the dashboard bearer token. */
 export async function handleReplyIngest(request: Request, env: Env): Promise<Response> {
+  const supplied = request.headers.get('x-n8n-webhook-secret') ?? '';
+  if (!env.N8N_WEBHOOK_SECRET || !supplied || !(await safeEqualStrings(supplied, env.N8N_WEBHOOK_SECRET)))
+    return jsonResponse({ ok: false, error: 'Unauthorized' }, 401);
   const raw = await request.text();
   let parsed: unknown;
   try {
@@ -218,10 +221,7 @@ export async function handleReplyIngest(request: Request, env: Env): Promise<Res
   const body = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
     ? parsed as Record<string, unknown>
     : { raw_payload: raw };
-  const supplied = request.headers.get('x-n8n-webhook-secret') ?? '';
-  const authorized = !!env.N8N_WEBHOOK_SECRET && !!supplied && await safeEqualStrings(supplied, env.N8N_WEBHOOK_SECRET);
-  const logId = await createIngestLog(env, body, authorized ? 'authorized' : 'unauthorized');
-  if (!authorized) return jsonResponse({ ok: false, error: 'Unauthorized', ingest_id: logId }, 401);
+  const logId = await createIngestLog(env, body, 'authorized');
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     await updateIngestLog(env, logId, { classificationStatus: 'failed', error: 'Invalid JSON payload' });
     return jsonResponse({ ok: false, error: 'Invalid JSON payload', ingest_id: logId }, 400);
@@ -384,6 +384,7 @@ async function applyReplyOutcome(
     );
     status = 'suppressed';
   } else if (classification === 'not_interested') {
+    await addSuppression(env.DB, 'email', lead.email, 'not_interested', messageId);
     status = 'not_interested';
   } else if (classification === 'bounce_or_auto_reply' && looksLikeHardBounce(replyBody)) {
     await addSuppression(env.DB, 'email', lead.email, 'hard_bounce', messageId);
@@ -461,7 +462,9 @@ export async function handleRepliesList(url: URL, env: Env): Promise<Response> {
             original.subject AS original_subject, original.body AS original_body
      FROM messages m
      LEFT JOIN leads l ON l.id = m.lead_id
-     LEFT JOIN reply_ingest_logs log ON log.inbound_message_id = m.id
+     LEFT JOIN reply_ingest_logs log ON log.id = (
+       SELECT id FROM reply_ingest_logs WHERE inbound_message_id=m.id ORDER BY payload_received_at ASC LIMIT 1
+     )
      LEFT JOIN messages original ON original.id = (
        SELECT om.id FROM messages om
        WHERE om.lead_id = m.lead_id AND om.direction = 'outbound' AND om.status = 'sent'

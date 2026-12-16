@@ -33,7 +33,7 @@ test('campaign dashboard exposes safe operator controls', () => {
   assert.match(page, /data-tab="queue"/);
   assert.match(page, /Approve &amp; queue selected/);
   assert.match(page, /status=sent/);
-  assert.match(page, /Auto-send disabled · every email requires human approval/);
+  assert.match(page, /Manual approval for leads you add/);
   assert.match(page, /Prepare one follow-up for review/);
   assert.doesNotMatch(page, /Auto-send sendable drafts/);
   assert.match(page, /Stop unsent/);

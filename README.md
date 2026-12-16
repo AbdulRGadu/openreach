@@ -1,33 +1,32 @@
-# Outreach Studio
+# Openreach for Covera Tech Limited
 
-Outreach Studio is a self-hosted workspace for researching leads and preparing tailored business-to-business email outreach. Configure a business profile once, organize leads into campaigns, generate profile-aware drafts, and review each message before it can be sent through your own Zoho Mail account.
+A single-owner outreach workspace on Cloudflare Workers. Discover companies, qualify leads, send initial emails through Zoho and hand replies to the owner. See the [launch audit and checklist](docs/LAUNCH.md) before turning on delivery.
 
-The project is designed for one owner and one business profile per deployment. It is not a hosted multi-tenant service. Its fictional demo uses a software-and-visual-design studio and sample contacts; demo messages can be scored and drafted, but the server prevents approval, queueing, and sending.
+## Demo
 
-## What it does
+Open [the interactive demo](http://127.0.0.1:8788/admin?demo) after starting the app. No login or provider credentials are needed. The public demo uses fictional contacts and simulated activity in memory. Try **Autopilot → Simulate a run → Replies**. Refresh to reset. The [one-page example](http://127.0.0.1:8788/example) shows what to share with a prospect who replies “yes”.
 
-- Scores leads against your services, ideal customer, target industries and roles, geography, and stated pain points.
-- Drafts outreach using your business profile and campaign brief. Campaigns can refine the audience, offer, tone, CTA, and templates without changing the workspace's business identity.
-- Provides lead, campaign, draft review, send queue, sent history, reply triage, and suppression workflows.
-- Requires human approval before delivery and applies send caps, send windows, suppression checks, and duplicate-send safeguards.
-- Stores a profile and messaging snapshot with each new message. Sent messages remain unchanged; older unsent drafts need review and regeneration under the current profile.
-- Offers optional n8n workflows for lead intake, reply monitoring, and daily summaries. Generated reply suggestions are not sent automatically.
+For a portable copy run `pnpm demo:build` or `node scripts/build-demo.mjs`. Open `dist/Covera-demo.html` in a browser. The embedded sample data, icons, font and one-page example work offline. The standalone example is also available in `dist/Covera-example.html`.
 
-Outreach Studio does not scrape websites automatically, discover contacts, or send without an operator's approval.
+## Writing and model selection
 
-## Try the demo
+Read the [writing framework and model guide](docs/WRITING.md) and [rendered prompts](docs/PROMPT_EXAMPLES.md). Use **Settings → AI models** to test candidates on fictional businesses before saving a default model and optional separate writer. Preview approved scenarios in **Autopilot → First email**. The demo simulates model responses. The private test tool can incur inference charges.
 
-The demo is fictional and safe for exploring the interface. It includes a sample business profile and three fictional leads using reserved `.example` email domains. Choose **Explore the demo** in the first-run wizard, or use **Load safe demo** in Settings. A persistent Demo badge indicates that sending is disabled.
+## Delivery modes
 
-Leaving demo mode removes only demo-tagged leads, drafts, and associated demo activity, then lets you configure your own profile. Demo setup is intended for a fresh workspace; it will not overwrite real leads or an existing business profile.
+- Signed-in workspaces default to dry run. Rehearsing a draft never calls Zoho. The draft remains available and is excluded from sent counts.
+- **Autopilot** is off until configured. Choose discovery and drafting to use Hunter and Cloudflare AI without automatically approving messages. This can consume provider credits.
+- For live outreach, authorize the specific Covera campaign once. Only freshly discovered, verified business inboxes that pass the fit threshold and exact first-email checks qualify. The owner controls the country, keywords, sender, minimum fit and whether the message mentions automation.
+- Manually imported leads, other campaigns, edits, follow-ups and suggested replies require operator action. Replies, opt-outs, duplicate checks, caps and campaign windows are enforced at delivery. Uncertain results wait for reconciliation.
+- The signed-in server demo API for legacy installations remains send-disabled. Use the public demo for presentations.
 
 ## Run locally
 
 ### Requirements
 
-- Node.js supported by the installed Wrangler version
+- Node.js 24 (the integration tests use the built-in SQLite and module hooks)
 - pnpm 10.11 or later
-- A Cloudflare account and AI Gateway token for AI scoring and drafting
+- A Cloudflare account and AI Gateway token for real scoring and drafting, and a Hunter key for automatic discovery
 - A Zoho Mail account only if you plan to test real delivery
 
 ### Setup
@@ -69,7 +68,7 @@ Each deployment needs its own Cloudflare resources, AI Gateway configuration, Zo
 1. Create a Cloudflare D1 database named `outreach-studio-db` (or update the name in `wrangler.jsonc`) with `pnpm exec wrangler d1 create outreach-studio-db`. Copy the returned database ID into `d1_databases[0].database_id`.
 2. Create the two Cloudflare Queues referenced by the Worker: `pnpm exec wrangler queues create outreach-send` and `pnpm exec wrangler queues create outreach-send-dlq`.
 3. In `wrangler.jsonc`, set your Cloudflare account ID, AI Gateway ID, Zoho data-center URLs and Mail account ID, public Worker URL, timezone, and verified `FROM_EMAIL` / `FROM_NAME`. Keep `DRY_RUN` set to `true` during setup.
-4. Add deployment secrets interactively with `pnpm exec wrangler secret put NAME`. Required dashboard and AI secrets are `DASHBOARD_PIN`, `API_KEY`, and `CF_AI_TOKEN`. For Zoho delivery also set `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN`, and `UNSUB_SECRET`. Set `N8N_WEBHOOK_SECRET` only when using the n8n reply-ingest workflow. Never paste secret values into tracked files or command-line arguments.
+4. Add deployment secrets interactively with `pnpm exec wrangler secret put NAME`. Required dashboard and AI secrets are `DASHBOARD_PIN`, `API_KEY`, and `CF_AI_TOKEN`. For Zoho delivery also set `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN`, and `UNSUB_SECRET`. For Autopilot add `HUNTER_API_KEY`. Live Autopilot also requires `N8N_WEBHOOK_SECRET` and a working reply monitor. Never paste secret values into tracked files or command-line arguments.
 5. Apply the database migrations and deploy:
 
    ```sh
@@ -77,7 +76,7 @@ Each deployment needs its own Cloudflare resources, AI Gateway configuration, Zo
    pnpm deploy
    ```
 
-6. Open `https://<your-worker>/admin` and complete the wizard with the real business profile and Zoho-verified sender. Send a controlled test while dry-run is enabled. Only set `DRY_RUN` to `false` once OAuth, sender identity, unsubscribe behavior, and approval workflows are verified.
+6. Open `https://<your-worker>/admin` and complete the wizard with the real business profile and Zoho-verified sender. Send a controlled test while dry-run is enabled. Follow the controlled live test in [the launch checklist](docs/LAUNCH.md). Dry runs cannot validate OAuth or inbox placement.
 
 For Zoho Self Client setup, data-center selection, sender verification, and troubleshooting, see [docs/zoho-oauth-setup.md](docs/zoho-oauth-setup.md). Cloudflare resource setup is managed through Wrangler and the Cloudflare dashboard; `wrangler.jsonc` contains placeholders, not production account values.
 
@@ -97,10 +96,13 @@ Complete the required profile and sender setup before scoring, drafting, approva
 
 Dashboard and `/api/*` routes require `Authorization: Bearer <DASHBOARD_PIN-or-API_KEY>`. The web dashboard uses the PIN. Use the API key for scripts and integrations, and keep it private. The reply-ingest endpoint is separately protected by `N8N_WEBHOOK_SECRET` in the `x-n8n-webhook-secret` header. `/health` is public and reports Worker/schema readiness.
 
-Common authenticated routes:
+Common authenticated routes include the following.
 
 | Route | Purpose |
 | --- | --- |
+| `GET /api/autopilot` | Load the active rule, campaign, configuration checks and last result |
+| `PUT /api/autopilot` | Set mode to off, review or live. Live requires explicit authorization |
+| `POST /api/autopilot/run` | Execute the saved rule now, including delivery if live |
 | `GET /api/onboarding` | Check profile and sender setup status |
 | `GET /api/workspace-profile` / `PUT /api/workspace-profile` | Read or update business context |
 | `POST /api/demo/seed` / `POST /api/demo/clear` | Load or leave the safe demo |
@@ -110,21 +112,21 @@ Common authenticated routes:
 | `GET /api/messages` / `POST /api/messages/:id/approve` | Review messages and approve a draft |
 | `GET /api/replies` / `GET /api/suppression` | Review replies or suppression entries |
 
-All API routes except `/health` require authentication. Demo mode is enforced on the server, not just hidden in the interface. See `src/index.ts` for the complete route map and request handlers.
+The health endpoint and static assets are public. Unsubscribe links carry a per-lead signature. Demo mode is enforced on the server, not just hidden in the interface. See `src/index.ts` for the complete route map and request handlers.
 
 ## Architecture
 
 - **Cloudflare Worker** serves the API, dashboard assets, scheduled jobs, and queue consumer.
 - **D1** stores the workspace profile, leads, campaigns, message snapshots, delivery state, replies, and suppression records. Migrations are in `migrations/`.
 - **Cloudflare Queues** stage approved outbound messages and route repeated failures to a dead-letter queue.
-- **Cloudflare AI Gateway** calls the configured model for lead scoring and draft generation. Prompt context is built from the workspace profile, campaign brief, and untrusted lead facts.
+- **Cloudflare AI Gateway** uses the default selection for scoring and reply classification, plus an optional separate writer for email generation and scenario selection. Prompt context is built from the workspace profile, campaign brief, and untrusted lead facts.
 - **Zoho Mail API** is the only outbound delivery integration. Optional n8n workflows are in `n8n/`.
 
 The app is for a single workspace and does not provide multi-user accounts, role-based access, or tenant isolation. If exposing the dashboard publicly, add an appropriate access layer and protect the deployment secrets and database.
 
 ## Safety and privacy
 
-- Review every message before approving it. Automation cannot bypass human approval.
+- Start in draft mode and review the examples before authorizing the Covera first email. Pause Autopilot to revoke pending automatic approvals.
 - Start with dry-run enabled and conservative caps. Test with an address you control before enabling delivery.
 - Demo mode can never approve, queue, or send email.
 - Respect applicable email, privacy, and anti-spam laws. Configure a valid business identity and any required physical mailing address, and honor opt-outs promptly. The software is not legal advice and cannot determine whether a contact is appropriate to email.

@@ -2,13 +2,15 @@
   "name": "outreach-studio",
   "private": true,
   "version": "0.1.0",
-  "description": "AI-assisted, human-approved outreach workspace for independent businesses",
+  "description": "Openreach for Covera Tech Limited with campaign-controlled outreach",
   "type": "module",
   "packageManager": "pnpm@10.11.0",
   "pnpm": {
     "onlyBuiltDependencies": ["esbuild", "workerd", "sharp"]
   },
   "scripts": {
+    "prompts:export": "node scripts/export-prompts.mjs",
+    "demo:build": "node scripts/build-demo.mjs",
     "dev": "wrangler dev --port 8788 --ip 127.0.0.1",
     "deploy": "wrangler deploy",
     "check": "tsc --noEmit",

@@ -16,7 +16,7 @@
     {
       "binding": "DB",
       "database_name": "outreach-studio-db",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "database_id": "4a69fa74-b2d3-428a-b1b3-d3c1ab5d7a92",
       "migrations_dir": "./migrations"
     }
   ],
@@ -39,9 +39,11 @@
     "crons": ["*/15 * * * *", "0 7-15/2 * * 1-5"]
   },
   "vars": {
-    "CF_ACCOUNT_ID": "REPLACE_WITH_YOUR_CLOUDFLARE_ACCOUNT_ID",
+    "CF_ACCOUNT_ID": "7c8f369f8d45914d4f91722d93535eb3",
     "AI_GATEWAY_ID": "outreach-studio",
     "AI_PROVIDER": "cloudflare_ai_gateway",
+    "AI_JSON_OBJECT_MODELS": "",
+    "AI_BYOK_ONLY": "false",
     "DEFAULT_AI_MODEL": "google/gemini-3.5-flash",
     "AVAILABLE_AI_MODELS": "google/gemini-3.5-flash,google/gemini-3-flash,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/meta/llama-3.1-8b-instruct-fast",
     "ZOHO_MAIL_BASE": "https://mail.zoho.com",
@@ -56,12 +58,12 @@
     "DOMAIN_WEEKLY_CAP": "2",
     "SEND_WINDOW": "00:00-23:59",
     "SEND_DAYS": "1,2,3,4,5,6,7",
-    "TIMEZONE": "UTC",
+    "TIMEZONE": "Africa/Lagos",
     "SCORE_BATCH": "10",
     "DRAFT_BATCH": "5",
     "FIT_THRESHOLD": "40",
     "DRY_RUN": "true",
-    "VISIBLE_UNSUBSCRIBE_URL_ENABLED": "false",
+    "VISIBLE_UNSUBSCRIBE_URL_ENABLED": "true",
     "REPLY_BASED_OPT_OUT_ENABLED": "true"
   }
   // Secrets (set with `wrangler secret put NAME`, mirror in .dev.vars for local):

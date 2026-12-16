@@ -1,3 +1,5 @@
+import {isCoveraTemplate} from './services/niches';
+import { chooseCoveraDraft } from './ai/covera';
 import { runJson } from './ai/client';
 import { activeAiModel } from './ai/models';
 import { buildDraftMessages, buildDraftRepairMessages, buildScoringMessages, PROMPT_VERSION } from './ai/prompts';
@@ -53,7 +55,7 @@ export async function scoreLead(env: Env, lead: LeadRow): Promise<LeadRow> {
     )
     .bind(storedSegment, fitScore, result.fit_reason, JSON.stringify(result.pain_points.slice(0, 3)), lead.id)
     .run();
-  await recordEvent(env.DB, lead.id, 'scored', { segment: deterministicStrategy.segment, fit_score: fitScore });
+  await recordEvent(env.DB, lead.id, 'scored', { model, prompt_version: PROMPT_VERSION, segment: deterministicStrategy.segment, fit_score: fitScore });
   return getLead(env, lead.id);
 }
 
@@ -106,11 +108,22 @@ export async function draftLead(env: Env, lead: LeadRow, opts?: { force?: boolea
   ).bind(storedSegment, lead.id).run();
 
   const baseMessages = buildDraftMessages(plan);
-  const model = await activeAiModel(env);
-  let initialDraft = campaignContext?.campaign.initial_template
-    ? { subject: `${workspace.businessName}: a practical idea`, body: renderCampaignTemplate(campaignContext.campaign.initial_template, lead) }
-    : { subject: '', body: '' };
-  if (!campaignContext?.campaign.initial_template) {
+  const model = await activeAiModel(env, 'writing');
+  const template = campaignContext?.campaign.initial_template;
+  const controlled = isCoveraTemplate(template);
+  let initialDraft = { subject: '', body: '' };
+  let hold = '';
+  if (controlled && template) {
+    try {
+      const choice = await chooseCoveraDraft(env, model, lead, template);
+      if (choice) initialDraft = choice;
+      else hold = 'No supported workflow matched the lead. Verify the business and industry before writing.';
+    } catch {
+      hold = 'The writing model failed or returned an invalid choice. Check the model and regenerate.';
+    }
+  } else if (template) {
+    initialDraft = {subject: `${workspace.businessName}: a practical idea`, body: renderCampaignTemplate(template,lead)};
+  } else {
     try {
       initialDraft = await runJson(env, model, baseMessages, draftJsonSchema, draftResult, {
         maxTokens: 1200,
@@ -124,6 +137,8 @@ export async function draftLead(env: Env, lead: LeadRow, opts?: { force?: boolea
     plan,
     qualityPolicy: campaignContext?.campaign.quality_policy ?? 'balanced',
     initialDraft,
+    maxRepairAttempts: controlled ? 0 : 1,
+    allowFallback: !controlled,
     repair: async ({ failedDraft, warnings, attempt }) => {
       const corrective = buildDraftRepairMessages({
         baseMessages,
@@ -138,7 +153,14 @@ export async function draftLead(env: Env, lead: LeadRow, opts?: { force?: boolea
   const normalizedSubject = automation.subject;
   const normalizedBody = automation.body;
   const quality = automation.quality;
+  if (hold) {
+    quality.valid = false;
+    quality.status = 'needs_review';
+    quality.warnings = [hold];
+    quality.checks = [{id:'workflow', label:hold, passed:false}];
+  }
   const savedNextStepPlan = nextStepWithQuality(nextStepPlan, automation);
+  if (controlled) savedNextStepPlan.workflow = hold ? null : normalizedSubject;
 
   const status = quality.valid ? 'draft' : 'needs_review';
   const warning = quality.valid ? null : `Draft quality warning: ${quality.warnings.join(' ')}`.slice(0, 500);
@@ -271,7 +293,7 @@ export async function autoRepairStoredDraft(
   }
   const nextStepPlan = planInitialNextStep(plan.strategy);
   const baseMessages = buildDraftMessages(plan);
-  const model = await activeAiModel(env);
+  const model = await activeAiModel(env, 'writing');
   const automation = await improveDraftUntilSendable({
     lead,
     plan,
@@ -374,6 +396,8 @@ export async function advancePipeline(
     .prepare(
       `SELECT * FROM leads
        WHERE status = 'scored' AND fit_score >= ?1
+         AND NOT EXISTS (SELECT 1 FROM campaign_leads cl JOIN autopilot a ON a.campaign_id=cl.campaign_id
+           WHERE cl.lead_id=leads.id AND leads.fit_score<a.threshold)
          AND NOT EXISTS (
            SELECT 1 FROM messages m
            WHERE m.lead_id = leads.id AND m.direction = 'outbound'

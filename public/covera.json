@@ -1,0 +1,433 @@
+{
+  "businessName": "Covera Tech Limited",
+  "industry": "Business software and web development",
+  "description": "We build systems that find potential business customers, send relevant introductions and bring replies to your team. We also build websites and automate enquiry follow-up.",
+  "services": [
+    "Automated B2B lead generation and email outreach",
+    "Workflow automation",
+    "Business websites"
+  ],
+  "idealCustomer": "Service businesses looking for new business clients or handling requests for quotes and bookings",
+  "targetIndustries": [
+    "Logistics",
+    "Real estate",
+    "Professional services",
+    "Recruitment",
+    "Commercial cleaning"
+  ],
+  "targetRoles": [
+    "Owner",
+    "Operations manager",
+    "Managing director"
+  ],
+  "painPoints": [
+    "Time spent finding companies and writing introductions",
+    "Slow enquiry follow-up",
+    "Repeated data entry"
+  ],
+  "differentiators": [
+    "The first email can demonstrate the same outreach system we offer",
+    "Working examples built around a real enquiry"
+  ],
+  "offer": "a one-page example",
+  "cta": "Would you like to see it? Just reply “yes” and I’ll send it over.",
+  "tone": "Warm, concise and specific",
+  "geography": "Nigeria",
+  "claimsToAvoid": [
+    "guaranteed growth",
+    "we audited your website",
+    "guaranteed leads",
+    "guaranteed bookings"
+  ],
+  "template": "I'm reaching out from Covera Tech Limited.\n\n{{workflow}}\n\nWe build websites and automate follow-up. I can put together a one-page example for {{company_name}}.\n\nWould you like to see it? Just reply “yes” and I’ll send it over.",
+  "proofTemplate": "I'm reaching out from Covera Tech Limited.\n\n{{workflow}}\n\nWe build websites and automate follow-up. This email was sent automatically by a system we built. I can put together a one-page example for {{company_name}}.\n\nWould you like to see it? Just reply “yes” and I’ll send it over.",
+  "leadCta": "Would you like a one-page example? Just reply “yes” and I’ll send it over.",
+  "leadTemplate": "I'm reaching out from Covera Tech Limited.\n\nWe could build a system for {{company_name}} that finds potential clients and sends a short introduction on your behalf.\n\n{{workflow}}\n\nWould you like a one-page example? Just reply “yes” and I’ll send it over.",
+  "leadProofTemplate": "I'm reaching out from Covera Tech Limited.\n\nThis email was sent automatically by a system we built. We could build one for {{company_name}}.\n\n{{workflow}}\n\nWould you like a one-page example? Just reply “yes” and I’ll send it over.",
+  "niches": [
+    {
+      "label": "Logistics",
+      "company": "Harbour Freight",
+      "aliases": [
+        "logistics",
+        "logistics and supply chain",
+        "logistics & supply chain",
+        "freight",
+        "freight forwarding",
+        "transportation",
+        "truck transportation",
+        "courier",
+        "shipping",
+        "transportation/trucking/railroad",
+        "transportation, logistics, supply chain and storage",
+        "package/freight delivery",
+        "air freight & logistics",
+        "ground transportation",
+        "trucking",
+        "air freight and logistics"
+      ],
+      "ideas": [
+        {
+          "subject": "Freight quote requests",
+          "workflow": "When someone asks for a shipping quote, a website form could collect the pickup location, destination and load size. Your pricing team would get those details in one message."
+        },
+        {
+          "subject": "Pickup requests",
+          "workflow": "If a customer requests a pickup, your website could confirm the collection address and preferred time, then send the request straight to the dispatcher."
+        }
+      ],
+      "terms": [
+        "freight",
+        "shipping",
+        "load",
+        "pickup",
+        "collection address",
+        "shipment",
+        "courier",
+        "dispatch",
+        "parcel",
+        "delivery route"
+      ],
+      "outreach": [
+        {
+          "subject": "Retailers on your routes",
+          "workflow": "It could find retailers along your delivery routes and introduce your service by email. If a retailer needs a shipping quote, their reply lands directly in your inbox."
+        },
+        {
+          "subject": "Regular freight enquiries",
+          "workflow": "It could find manufacturers near your freight routes and email them about regular shipments. An interested buyer could reply with a destination and load size for your team to price."
+        }
+      ]
+    },
+    {
+      "label": "Real estate",
+      "company": "Oakline Realty",
+      "aliases": [
+        "real estate",
+        "commercial real estate",
+        "property management",
+        "realty",
+        "real estate agents",
+        "real estate services",
+        "real estate management & development",
+        "real estate operating companies"
+      ],
+      "ideas": [
+        {
+          "subject": "Property viewing requests",
+          "workflow": "When someone wants to view a property, a listing page could collect their preferred time and pass it to the agent along with the listing reference."
+        },
+        {
+          "subject": "Property enquiries",
+          "workflow": "If a buyer shares a budget and preferred area on your website, the enquiry could go straight to the agent who covers that neighbourhood."
+        }
+      ],
+      "terms": [
+        "viewing",
+        "property",
+        "listing",
+        "buyer",
+        "tenant",
+        "landlord",
+        "neighbourhood",
+        "apartment"
+      ],
+      "outreach": [
+        {
+          "subject": "Office space enquiries",
+          "workflow": "It could find companies near your commercial listings and email them about office space. A team considering a move could reply with its budget and preferred neighbourhood."
+        },
+        {
+          "subject": "Property management enquiries",
+          "workflow": "It could find landlords with commercial listings and email them about property management. Anyone interested could reply directly to your team to discuss a building."
+        }
+      ]
+    },
+    {
+      "label": "Professional services",
+      "company": "Summit Advisory",
+      "aliases": [
+        "professional services",
+        "consulting",
+        "consultancy",
+        "management consulting",
+        "business consulting and services",
+        "accounting",
+        "legal services",
+        "law practice",
+        "marketing and advertising",
+        "advertising services",
+        "research & consulting services",
+        "business support services"
+      ],
+      "ideas": [
+        {
+          "subject": "New project enquiries",
+          "workflow": "When a client asks for a proposal, your website could collect the scope and deadline, then send a short brief to the person preparing the quote."
+        },
+        {
+          "subject": "Consultation requests",
+          "workflow": "If a client requests a consultation, a form could ask which service they need and when they are available. The right person would get both details together."
+        }
+      ],
+      "terms": [
+        "proposal",
+        "consultation",
+        "project",
+        "brief",
+        "scope",
+        "client intake",
+        "case enquiry"
+      ],
+      "outreach": [
+        {
+          "subject": "New client conversations",
+          "workflow": "It could find companies that match your ideal client and email them about a specific service you offer. An interested owner could reply with a project brief for your team to quote."
+        },
+        {
+          "subject": "Consulting project enquiries",
+          "workflow": "It could find businesses in the sectors you advise and email them about a specific consulting service. A director planning a project could reply with the scope and ask for a proposal."
+        }
+      ]
+    },
+    {
+      "label": "Education",
+      "company": "Elm Academy",
+      "aliases": [
+        "education",
+        "higher education",
+        "education management",
+        "primary/secondary education",
+        "school",
+        "primary and secondary education",
+        "e-learning",
+        "education services"
+      ],
+      "ideas": [
+        {
+          "subject": "Admissions enquiries",
+          "workflow": "When a family asks about admissions, a website form could capture the year of entry and send the relevant checklist while your admissions team gets the enquiry."
+        },
+        {
+          "subject": "Course enquiries",
+          "workflow": "If someone asks about a course, your website could send the programme outline and pass the preferred start date to the admissions team for follow-up."
+        }
+      ],
+      "terms": [
+        "admissions",
+        "admission",
+        "entry",
+        "course",
+        "programme",
+        "student",
+        "enrolment"
+      ]
+    },
+    {
+      "label": "Healthcare",
+      "company": "Bayview Clinic",
+      "aliases": [
+        "healthcare",
+        "health care",
+        "hospital & health care",
+        "hospitals and health care",
+        "medical practice",
+        "dental",
+        "health care facilities",
+        "health care providers & services",
+        "health care services"
+      ],
+      "ideas": [
+        {
+          "subject": "Appointment requests",
+          "workflow": "When someone requests an appointment online, a form could pass their preferred time to reception and acknowledge the request without asking for any medical details."
+        },
+        {
+          "subject": "Opening hours enquiries",
+          "workflow": "If someone asks about visiting hours, a website could show the right information for their chosen location and offer a callback from reception for other questions."
+        }
+      ],
+      "terms": [
+        "appointment",
+        "clinic",
+        "reception",
+        "visiting hours",
+        "patient"
+      ]
+    },
+    {
+      "label": "Online retail",
+      "company": "Willow Market",
+      "aliases": [
+        "ecommerce",
+        "e-commerce",
+        "online retail",
+        "retail",
+        "online store",
+        "retail apparel and fashion",
+        "internet & direct marketing retail",
+        "specialty retail"
+      ],
+      "ideas": [
+        {
+          "subject": "Product availability",
+          "workflow": "If a shopper asks when an item will be available again, your website could save the product and size, then send an alert when stock returns."
+        },
+        {
+          "subject": "Bulk order enquiries",
+          "workflow": "When a customer asks about a bulk order, your website could collect the item, quantity and delivery area, then send your team a ready-to-price request."
+        }
+      ],
+      "terms": [
+        "shopper",
+        "stock",
+        "product",
+        "cart",
+        "item",
+        "order",
+        "returns"
+      ]
+    },
+    {
+      "label": "Software",
+      "company": "Plainview Software",
+      "aliases": [
+        "saas",
+        "software development",
+        "computer software",
+        "software as a service",
+        "software",
+        "application software",
+        "internet software & services"
+      ],
+      "ideas": [
+        {
+          "subject": "Product demo requests",
+          "workflow": "When a visitor asks for a demo, your website could capture their use case and team size, then route the request to the right product specialist."
+        },
+        {
+          "subject": "Integration enquiries",
+          "workflow": "If a prospect asks about an integration, a form could collect the tool and intended workflow. Your technical team would get a clear starting point for a reply."
+        }
+      ],
+      "terms": [
+        "demo",
+        "product",
+        "integration",
+        "software",
+        "trial",
+        "platform"
+      ],
+      "outreach": [
+        {
+          "subject": "Product demo enquiries",
+          "workflow": "It could find companies that fit your software and email them a specific use case. If someone wants a demo, your team gets their reply and can take it from there."
+        },
+        {
+          "subject": "Integration opportunities",
+          "workflow": "It could find businesses using tools your product integrates with and send a short email about the integration. Interested teams could reply directly to discuss their setup."
+        }
+      ]
+    },
+    {
+      "label": "Payments",
+      "company": "Bridgeway Payments",
+      "aliases": [
+        "fintech",
+        "payments",
+        "payment processing",
+        "financial technology",
+        "mobile money",
+        "transaction & payment processing services"
+      ],
+      "ideas": [
+        {
+          "subject": "Merchant enquiries",
+          "workflow": "When a merchant asks about accepting payments, your website could collect their sales channel and store type, then route the request to the right onboarding specialist."
+        },
+        {
+          "subject": "Checkout integration questions",
+          "workflow": "If a developer asks about adding payments to a checkout, your website could send the relevant setup guide and pass the platform name to your integration team."
+        }
+      ],
+      "terms": [
+        "merchant",
+        "payment",
+        "checkout",
+        "wallet",
+        "payout",
+        "settlement"
+      ],
+      "outreach": [
+        {
+          "subject": "New merchant enquiries",
+          "workflow": "It could find online stores in your market and email them about your payment options. An interested merchant could reply directly with questions about getting started."
+        },
+        {
+          "subject": "Checkout integration enquiries",
+          "workflow": "It could find agencies that build online stores and introduce your checkout service by email. Their replies could start a conversation about integrating payments for their clients."
+        }
+      ]
+    },
+    {
+      "label": "Recruitment",
+      "company": "Cedar Talent",
+      "aliases": [
+        "recruitment",
+        "recruiting",
+        "staffing and recruiting",
+        "staffing & recruiting",
+        "human resources services",
+        "human resource & employment services",
+        "employment services"
+      ],
+      "terms": [
+        "hiring",
+        "vacancy",
+        "vacancies",
+        "role",
+        "staffing",
+        "candidate",
+        "recruitment"
+      ],
+      "ideas": [],
+      "outreach": [
+        {
+          "subject": "Companies hiring locally",
+          "workflow": "It could find companies in your hiring market and email them about the roles you recruit for. A hiring manager who needs help could reply with a vacancy for your team."
+        },
+        {
+          "subject": "New staffing enquiries",
+          "workflow": "It could find employers in the industries you serve and introduce your staffing service by email. Their replies could tell you which roles they need to fill and when."
+        }
+      ]
+    },
+    {
+      "label": "Commercial cleaning",
+      "company": "Brightway Cleaning",
+      "aliases": [
+        "commercial cleaning",
+        "cleaning services",
+        "janitorial services",
+        "office cleaning"
+      ],
+      "terms": [
+        "office",
+        "cleaning",
+        "site visit",
+        "building"
+      ],
+      "ideas": [],
+      "outreach": [
+        {
+          "subject": "Office cleaning enquiries",
+          "workflow": "It could find offices in the areas you cover and introduce your cleaning service by email. An interested office manager could reply with the floor size and ask for a quote."
+        },
+        {
+          "subject": "Cleaning contracts",
+          "workflow": "It could find property managers in your area and email them about cleaning shared spaces. A manager looking for a new provider could reply to arrange a site visit."
+        }
+      ]
+    }
+  ]
+}

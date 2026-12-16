@@ -26,7 +26,7 @@ test('operational schema and dashboard expose actionable queue controls', () => 
   assert.match(page, /Reschedule/);
   assert.match(page, /Retry/);
   assert.match(page, /overview-summary/);
-  assert.match(page, /Needs attention/);
+  assert.match(readFileSync(new URL('../public/studio.js', import.meta.url), 'utf8'), /Needs attention/);
   assert.match(page, /Business profile/);
 });
 

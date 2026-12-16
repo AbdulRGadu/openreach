@@ -39,7 +39,7 @@ export function buildSafeFallbackDraft(lead: LeadRow, plan: DraftPersonalization
     expectedGreeting(lead, plan.messaging),
     `I'm reaching out from ${plan.workspace.businessName}.`,
     practicalHelp(plan),
-    plan.strategy.likely_relevance_context,
+    'For example, we could start with a small piece of work and walk through how it would fit into your day.',
     offerSentence(plan),
     plan.strategy.recommended_cta,
     plan.messaging.senderName ? `${plan.messaging.signoff},\n${plan.messaging.senderName}` : `${plan.messaging.signoff},`,
@@ -66,6 +66,7 @@ export async function improveDraftUntilSendable(args: {
   initialDraft: DraftCandidate;
   repair: DraftRepair;
   maxRepairAttempts?: number;
+  allowFallback?: boolean;
   qualityPolicy?: QualityPolicy;
 }): Promise<DraftAutomationResult> {
   const qualityPolicy = args.qualityPolicy ?? 'balanced';
@@ -89,7 +90,7 @@ export async function improveDraftUntilSendable(args: {
     }
   }
 
-  if (!current.quality.valid) {
+  if (!current.quality.valid && args.allowFallback !== false) {
     current = assess(buildSafeFallbackDraft(args.lead, args.plan), args.lead, args.plan, qualityPolicy);
     return {
       ...current,

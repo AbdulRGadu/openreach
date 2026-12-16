@@ -1,5 +1,6 @@
+import { autopilotStatus, setAutopilot, runAutopilot } from './services/autopilot';
 import { AiError } from './ai/client';
-import { handleAiModelPost, handleAiModelsGet } from './ai/settings';
+import { handleAiModelPost, handleAiModelsGet, handleAiPreview } from './ai/settings';
 import { handleOutreachSettingsGet, handleOutreachSettingsPost } from './services/outreachSettings';
 import { clearDemo, getWorkspaceProfile, handleOnboardingGet, handleWorkspaceProfileGet, handleWorkspaceProfilePut, seedDemo } from './services/workspaceProfile';
 import { isAuthorized } from './auth';
@@ -69,6 +70,12 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   const id = segments[2];
   const action = segments[3];
   const method = request.method.toUpperCase();
+
+  if (resource === 'autopilot') {
+    if (!id && method === 'GET') return autopilotStatus(env);
+    if (!id && method === 'PUT') return setAutopilot(env, await readJson(request));
+    if (id === 'run' && method === 'POST') return jsonResponse({ ok:true, result:await runAutopilot(env) });
+  }
 
   if (resource === 'leads') {
     if (!id) {
@@ -153,6 +160,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   if (resource === 'overview' && !id && method === 'GET') return handleOverview(env);
 
   if (resource === 'admin' && id === 'ai') {
+    if (action === 'preview' && method === 'POST') return handleAiPreview(await readJson(request), env);
     if (action === 'models' && method === 'GET') return handleAiModelsGet(env);
     if (action === 'model' && method === 'POST') return handleAiModelPost(await readJson(request), env);
   }

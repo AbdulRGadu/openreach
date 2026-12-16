@@ -36,8 +36,8 @@ export interface ReplyPlan {
 export function planInitialNextStep(strategy: LeadSegmentationResult): InitialNextStepPlan {
   return {
     sales_stage: 'first_touch_review',
-    email_goal: `Start a useful conversation and earn permission to share the ${strategy.recommended_offer}.`,
-    on_positive_reply: `Share the requested ${strategy.recommended_offer} and agree on a helpful next step.`,
+    email_goal: `Start a useful conversation and earn permission to share ${strategy.recommended_offer}.`,
+    on_positive_reply: `Share ${strategy.recommended_offer} and agree on a helpful next step.`,
     on_no_reply: 'Do not auto-follow up; leave the lead for human review.',
     human_approval_required: true,
   };
