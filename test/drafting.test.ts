@@ -156,12 +156,12 @@ test('bulk lead text extraction keeps only unique email addresses', () => {
 test('structured TSV lead import preserves prospect fields and maps fit notes', () => {
   const table = [
     'first_name\tlast_name\tcompany\tcompany_domain\tposition\temail\tphone\tlocation\tlinkedin\tfit_note',
-    'Mojisola\tOloge\tHydrogen\thydrogenpay.com\tChief Risk Officer\tologemo@hydrogenpay.com\t+234 802\tNigeria\t[LinkedIn](https://linkedin.com/in/mojisola)\tSenior risk leader at a Nigerian fintech',
+    'Ada\tExample\tFixture Payments\tfixture-payments.example\tChief Risk Officer\tada@fixture-payments.example\t+1 202-555-0101\tNigeria\t[LinkedIn](https://profiles.example/ada)\tSenior risk leader at a fictional fintech',
   ].join('\n');
   assert.deepEqual(parseLeadTable(table), [{
-    email: 'ologemo@hydrogenpay.com', firstName: 'Mojisola', lastName: 'Ologe', company: 'Hydrogen',
-    companyWebsite: 'https://hydrogenpay.com', role: 'Chief Risk Officer', country: 'Nigeria',
-    contactProfileUrl: 'https://linkedin.com/in/mojisola', notes: 'Phone: +234 802\nSenior risk leader at a Nigerian fintech',
+    email: 'ada@fixture-payments.example', firstName: 'Ada', lastName: 'Example', company: 'Fixture Payments',
+    companyWebsite: 'https://fixture-payments.example', role: 'Chief Risk Officer', country: 'Nigeria',
+    contactProfileUrl: 'https://profiles.example/ada', notes: 'Phone: +1 202-555-0101\nSenior risk leader at a fictional fintech',
   }]);
 });
 

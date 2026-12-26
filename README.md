@@ -1,5 +1,84 @@
 # Openreach for Covera Tech Limited
 
+**AI-assisted outreach engineering | TypeScript · Cloudflare Workers · D1 · Queues · AI Gateway · Zoho OAuth**
+
+[![CI](https://github.com/AbdulRGadu/openreach/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AbdulRGadu/openreach/actions/workflows/ci.yml)
+
+OpenReach is an AI-assisted, single-workspace application for taking a qualified business lead from research to a reviewable draft, approved delivery and reply handling. It is designed around bounded AI decisions and explicit delivery controls rather than giving a language model unrestricted sending access.
+
+**Evidence and status:** the public source includes a reproducible offline demo, application code, database migrations and automated tests. The December 16, 2026 launch audit verified local behavior with mocked providers, not a live production deployment. The public repository does not currently attest to live send volume, inbox placement or model accuracy in production.
+
+## Try the product in two minutes
+
+With Node.js 24 installed, clone or download this repository, then run:
+
+```sh
+git clone https://github.com/AbdulRGadu/openreach.git
+cd openreach
+node scripts/build-demo.mjs
+```
+
+Open `dist/Covera-demo.html` in a browser. The build uses bundled assets and fictional data; no API keys, provider accounts, database, network access or mail delivery are required. Alternatively, open the latest successful [CI run](https://github.com/AbdulRGadu/openreach/actions/workflows/ci.yml), sign in to GitHub if prompted and download the `openreach-offline-demo` artifact if available.
+
+1. Review the demo workspace and dashboard.
+2. Under **Autopilot**, run a simulated discovery and drafting pass.
+3. Inspect the drafts and see the suggested next action for a fictional reply.
+4. Refresh to reset the in-memory simulation. Nothing is sent.
+
+## Engineering case study
+
+### Architecture at a glance
+
+```mermaid
+flowchart LR
+    U[Owner dashboard] --> W[Worker API and scheduler]
+    H[Hunter discovery] <--> W
+    W <--> A[AI Gateway: score, draft, classify]
+    W <--> D[(D1 workflow state)]
+    W --> V[Deterministic quality gate]
+    V --> R[Review or explicitly authorized rule]
+    R --> Q[Send queue]
+    Q --> C[Worker consumer: recheck policy]
+    C <--> D
+    C --> Z[Zoho Mail]
+    Q --> DLQ[Dead-letter queue]
+    Z --> N[n8n reply intake]
+    N --> W
+```
+
+The walkthrough demonstrates these design decisions:
+
+| Decision | Why it matters | Code / evidence |
+| --- | --- | --- |
+| Structured model output and separate writer selection | Keeps model choices configurable without delegating business policy to a prompt | [AI layer](src/ai) · [prompt examples](docs/PROMPT_EXAMPLES.md) |
+| Deterministic validation and bounded repair | Rejects weak or unsupported claims, multiple calls to action and unsuitable drafts before approval | [Quality gate](src/services/draftQuality.ts) · [drafting tests](test/drafting.test.ts) |
+| Persisted message state and delivery checks | Keeps a retry from blindly duplicating a message; uncertain provider results require reconciliation | [Sending](src/sending.ts) · [Autopilot tests](test/autopilot.test.ts) |
+| Explicit authorisation and failure handling | Holds low-fit leads, unknown industries, paused runs, opted-out contacts and unexpected outcomes rather than sending by default | [Autopilot](src/services/autopilot.ts) · [launch audit](docs/LAUNCH.md) |
+| Separate demonstration path | Makes the reviewer experience reproducible without credentials or side effects | [Demo builder](scripts/build-demo.mjs) |
+
+### AI quality and reliability evaluation
+
+**Local verification — December 26, 2026:** Node.js 24.24.0; pnpm 10.11.0; frozen-lockfile installation completed. Type checking passed, all 79 tests passed (0 failed or skipped), the Wrangler 4.111.0 dry build succeeded, and the standalone offline demo plus two HTML examples were generated. The checks were executed in an isolated local clone without provider credentials, using the same underlying commands as CI. The GitHub-hosted check is currently blocked before execution by an account billing lock; this local result is not a green hosted CI badge.
+
+The test suite uses fictional fixtures and mocked model, discovery and mail-provider responses for repeatable application-level checks. This is a coverage report, not a measured model benchmark or a claim of live-provider success.
+
+| Test scenario | Expected behavior under test | Evidence |
+| --- | --- | --- |
+| Weak copy | Repair against failed quality checks; bounded attempts | [Drafting suite](test/drafting.test.ts) |
+| Thin text, multiple CTAs or unsupported prospect claims | Flag as invalid for review | [Drafting suite](test/drafting.test.ts) |
+| Wrong niche, declined selection or model failure | Do not queue or send; hold for review | [Autopilot suite](test/autopilot.test.ts) |
+| Duplicate, pause, reply or suppression | Recheck state before provider execution | [Autopilot suite](test/autopilot.test.ts) |
+| Ambiguous send result | Keep an unknown outcome for reconciliation, not an automatic repeat | [Autopilot suite](test/autopilot.test.ts) |
+| Dry run | No mail-provider send and no queued message | [Autopilot suite](test/autopilot.test.ts) |
+| Invalid webhook or replay | Require authentication; deduplicate inbound events | [Autopilot suite](test/autopilot.test.ts) |
+
+Reproduce the checks locally with `pnpm install --frozen-lockfile`, `pnpm check`, `pnpm test`, and `pnpm exec wrangler deploy --dry-run` (no remote deployment). See [CI results](https://github.com/AbdulRGadu/openreach/actions/workflows/ci.yml) for actual execution status.
+
+Real-provider latency, cost per acceptable draft, model ranking and inbox delivery remain separate validation work. The [model selection guide](docs/WRITING.md) describes the method for that controlled evaluation. No conversion or operational performance metrics are claimed here.
+
+---
+
+
 A single-owner outreach workspace on Cloudflare Workers. Discover companies, qualify leads, send initial emails through Zoho and hand replies to the owner. See the [launch audit and checklist](docs/LAUNCH.md) before turning on delivery.
 
 ## Demo
