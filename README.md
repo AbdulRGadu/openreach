@@ -58,6 +58,8 @@ The walkthrough demonstrates these design decisions:
 
 ### AI quality and reliability evaluation
 
+**Local verification — December 26, 2026:** Node.js 24.24.0; pnpm 10.11.0; frozen-lockfile installation completed. Type checking passed, all 79 tests passed (0 failed or skipped), the Wrangler 4.111.0 dry build succeeded, and the standalone offline demo plus two HTML examples were generated. The checks were executed in an isolated local clone without provider credentials, using the same underlying commands as CI. The GitHub-hosted check is currently blocked before execution by an account billing lock; this local result is not a green hosted CI badge.
+
 The test suite uses fictional fixtures and mocked model, discovery and mail-provider responses for repeatable application-level checks. This is a coverage report, not a measured model benchmark or a claim of live-provider success.
 
 | Test scenario | Expected behavior under test | Evidence |
