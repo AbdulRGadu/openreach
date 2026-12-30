@@ -156,8 +156,10 @@ export function buildSendMailPayload(env: Env, args: SendMailArgs): Record<strin
  */
 export async function sendMail(
   env: Env,
-  args: SendMailArgs
+  args: SendMailArgs,
+  replyToNativeId?: string
 ): Promise<SendMailResult> {
+  if (replyToNativeId !== undefined && !/^\d{1,25}$/.test(replyToNativeId)) throw new ZohoError('permanent', 400, 'A native Zoho message ID is required');
   if (isDryRun(env)) {
     const domain = args.to.slice(args.to.lastIndexOf('@'));
     console.log(`[dry-run] would send email to=***${domain} subject-length=${args.subject.length}`);
@@ -167,13 +169,13 @@ export async function sendMail(
   const token = await getAccessToken(env);
   let res: Response;
   try {
-    res = await fetch(`${env.ZOHO_MAIL_BASE}/api/accounts/${env.ZOHO_ACCOUNT_ID}/messages`, {
+    res = await fetch(`${env.ZOHO_MAIL_BASE}/api/accounts/${env.ZOHO_ACCOUNT_ID}/messages${replyToNativeId ? '/' + replyToNativeId : ''}`, {
       method: 'POST',
       headers: {
         Authorization: `Zoho-oauthtoken ${token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(buildSendMailPayload(env, args)),
+      body: JSON.stringify({ ...buildSendMailPayload(env, args), ...(replyToNativeId ? { action: 'reply' } : {}) }),
     });
   } catch (err) {
     const description = err instanceof Error ? err.message : String(err);
@@ -181,7 +183,7 @@ export async function sendMail(
   }
 
   if (res.ok) {
-    const json = (await res.json().catch(() => null)) as
+    const json = (await res.text().then(parseZohoJson).catch(() => null)) as
       | { data?: { messageId?: string | number; mailId?: string } }
       | null;
     if (!json?.data?.messageId && !json?.data?.mailId) {
@@ -204,4 +206,94 @@ export async function sendMail(
   const code = normalizeZohoCode(res.status, zohoCode, description);
   const retryAfter = Number.parseInt(res.headers.get('Retry-After') ?? '', 10);
   throw new ZohoError(kind, res.status, `Zoho send failed: ${description}`, code, Number.isFinite(retryAfter) ? retryAfter : null, description);
+}
+
+/** Zoho emits long IDs as numbers in some responses. JSON.parse must not round them. */
+export function parseZohoJson(raw: string): unknown {
+  return JSON.parse(raw.replace(/("(?:messageId|folderId)"\s*:\s*)(\d+)(?=\s*[,}])/g, '$1"$2"'));
+}
+
+export function internetId(value: string | null | undefined): string | null {
+  const candidate = value?.trim().replace(/^<|>$/g, '') ?? '';
+  return /^[^<>\s@]+@[^<>\s@]+$/.test(candidate) ? candidate : null;
+}
+
+function headerMap(raw: string): Map<string, string[]> {
+  const entries = new Map<string, string[]>();
+  for (const line of raw.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/)) {
+    const match = line.match(/^([\w-]+):\s*(.*)$/);
+    if (!match) continue;
+    const key = match[1]!.toLowerCase();
+    entries.set(key, [...(entries.get(key) ?? []), match[2]!.trim()]);
+  }
+  return entries;
+}
+
+function address(value: string): string {
+  return (value.match(/<([^<>]+)>$/)?.[1] ?? value).trim().toLowerCase();
+}
+
+export function verifiedReplyHeaders(raw: string, expected: {
+  inboundInternetId: string, parentInternetId: string, sender: string, mailbox: string, requireDmarc: boolean,
+}): boolean {
+  const h = headerMap(raw);
+  const one = (key: string) => h.get(key)?.length === 1 ? h.get(key)![0]! : '';
+  if (internetId(one('message-id')) !== expected.inboundInternetId ||
+      internetId(one('in-reply-to')) !== expected.parentInternetId ||
+      address(one('from')) !== expected.sender ||
+      address(one('to')) !== expected.mailbox) return false;
+  if (h.has('reply-to') && address(one('reply-to')) !== expected.sender) return false;
+  if (h.has('auto-submitted') && one('auto-submitted').toLowerCase() !== 'no') return false;
+  if (h.has('list-id') || /^(bulk|list|junk)$/i.test(one('precedence'))) return false;
+  if (expected.requireDmarc) {
+    const trusted = (h.get('authentication-results') ?? [])[0] ?? '';
+    if (!/^(?:mx\.)?zoho(?:mail)?\.[a-z.]+;/i.test(trusted) || !/\bdmarc=pass\b/i.test(trusted)) return false;
+  }
+  return true;
+}
+
+/** Resolve an IMAP RFC Message-ID to the exact native Zoho received-message ID.
+ * A bounded sender lookup plus header verification is mandatory; never reply
+ * to the most recent email or to a subject-only match. READ scope is required.
+ */
+export async function resolveZohoReply(env: Env, expected: {
+  inboundInternetId: string, parentInternetId: string, sender: string, mailbox: string, requireDmarc: boolean,
+}): Promise<string | null> {
+  if (!internetId(expected.inboundInternetId) || !internetId(expected.parentInternetId) ||
+      !/^[a-z0-9._%+-]+@[a-z0-9.-]+$/i.test(expected.sender)) return null;
+  const token = await getAccessToken(env);
+  const base = `${env.ZOHO_MAIL_BASE}/api/accounts/${env.ZOHO_ACCOUNT_ID}`;
+  const get = async (url: string): Promise<unknown> => {
+    const response = await fetch(url, { headers: { Authorization: `Zoho-oauthtoken ${token}` } });
+    if (!response.ok) throw new ZohoError('permanent', response.status, 'Zoho READ authorization or lookup failed');
+    return parseZohoJson(await response.text());
+  };
+  const query = new URLSearchParams({ searchKey: 'sender:' + expected.sender, receivedTime: String(Date.now()), start: '1', limit: '20', includeto: 'true' });
+  const list = await get(base + '/messages/search?' + query) as { data?: Array<{messageId?: string, folderId?: string, fromAddress?: string}> };
+  const matches: string[] = [];
+  for (const candidate of list.data ?? []) {
+    const id = String(candidate.messageId ?? ''), folder = String(candidate.folderId ?? '');
+    if (!/^\d{1,25}$/.test(id) || !/^\d{1,25}$/.test(folder) ||
+        candidate.fromAddress?.trim().toLowerCase() !== expected.sender) continue;
+    const headers = await get(`${base}/folders/${folder}/messages/${id}/header?raw=true`) as {data?:{headerContent?:string}};
+    if (headers.data?.headerContent && verifiedReplyHeaders(headers.data.headerContent,expected)) matches.push(id);
+  }
+  return matches.length === 1 ? matches[0]! : null;
+}
+
+/** Older send responses may have stored only the native ID. Verify the exact
+ * original outbound MIME header before upgrading an email-only match. */
+export async function resolveOutboundInternetId(env: Env,nativeId:string,from:string,to:string):Promise<string|null> {
+  if (!/^\d{1,25}$/.test(nativeId)) return null;
+  const token=await getAccessToken(env);
+  const response=await fetch(`${env.ZOHO_MAIL_BASE}/api/accounts/${env.ZOHO_ACCOUNT_ID}/messages/${nativeId}/originalmessage`,
+    {headers:{Authorization:`Zoho-oauthtoken ${token}`}});
+  if(!response.ok) return null;
+  const json=parseZohoJson(await response.text()) as {data?:{content?:string}};
+  const raw=json.data?.content?.split(/\r?\n\r?\n/,1)[0];
+  if(!raw) return null;
+  const h=headerMap(raw);
+  const one=(key:string)=>h.get(key)?.length===1?h.get(key)![0]!:'';
+  if(address(one('from'))!==from || address(one('to'))!==to) return null;
+  return internetId(one('message-id'));
 }

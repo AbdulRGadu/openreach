@@ -34,6 +34,11 @@ export interface Env {
   DRY_RUN: string;
   VISIBLE_UNSUBSCRIBE_URL_ENABLED: string;
   REPLY_BASED_OPT_OUT_ENABLED: string;
+  /** Default off; test only allows one explicitly configured consenting address. */
+  AUTO_REPLY_MODE?: 'off' | 'test' | 'live';
+  AUTO_REPLY_TEST_RECIPIENT?: string;
+  /** Approved Alex branding, separate from the admin sender profile. */
+  AUTO_REPLY_FOOTER_HTML?: string;
 
   // Secrets (wrangler secret / .dev.vars)
   HUNTER_API_KEY?: string;

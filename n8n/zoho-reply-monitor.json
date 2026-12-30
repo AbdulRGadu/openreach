@@ -83,7 +83,7 @@
     {
       "parameters": {
         "chatId": "TELEGRAM_CHAT_ID",
-        "text": "=🔥 Warm reply: {{ $json.company || $json.contactName || 'Unknown company' }}\nClass: {{ $json.classification }} ({{ Math.round(($json.confidence || 0) * 100) }}%)\nSummary: {{ $json.summary }}\n\nSuggested reply (review in dashboard, never auto-sent):\n{{ ($json.suggestedReply || '(none)').slice(0, 1500) }}",
+        "text": "=🔥 Warm reply: {{ $json.company || $json.contactName || 'Unknown company' }}\nClass: {{ $json.classification }} ({{ Math.round(($json.confidence || 0) * 100) }}%)\nSummary: {{ $json.summary }}\n\nAutomatic reply state: {{ $json.automatic_reply?.state || 'review' }}\nSuggested response:\n{{ ($json.suggestedReply || '(none)').slice(0, 1500) }}",
         "additionalFields": {}
       },
       "id": "b2c3d4e5-0006-4000-8000-000000000006",
@@ -100,7 +100,7 @@
           "conditions": [
             {
               "id": "cond-unclear",
-              "leftValue": "={{ $json.classification === 'unclear' && !$json.duplicate }}",
+              "leftValue": "={{ !$json.duplicate && ($json.classification === 'unclear' || $json.next_action === 'manual_review' || ($json.alternate_contacts || []).length > 0) }}",
               "rightValue": "",
               "operator": { "type": "boolean", "operation": "true", "singleValue": true }
             }

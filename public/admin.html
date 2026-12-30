@@ -1103,7 +1103,7 @@ async function loadReplies() {
   if (cls) params.set('classification', cls);
   const data = await api('/replies?' + params.toString());
   const list = $('#replies-list');
-  const positive = data.replies.filter((r) => r.next_action!=='no_action' && ['positive_interest','meeting_request','asks_for_more_info','referral_to_colleague'].includes(r.classification));
+  const positive = data.replies.filter((r) => r.next_action!=='no_action' && r.auto_reply_state !== 'sent' && ['positive_interest','meeting_request','asks_for_more_info','referral_to_colleague'].includes(r.classification));
   $('#next-steps').replaceChildren(...(positive.length
     ? positive.slice(0,3).map(nextStepCard)
     : [el('p', { class: 'empty' }, 'No positive replies awaiting a next step.')]));
@@ -1123,14 +1123,16 @@ async function loadReplies() {
       ' · Next action: ' + (r.next_action || 'manual_review') +
       ' · Sales stage: ' + (r.lead_sales_stage || r.sales_stage || 'manual_review')),
     r.summary ? el('div', { style: 'margin:6px 0' }, r.summary) : null,
+    r.auto_reply_state ? el('div', { class:'muted small' }, 'Automatic response: ' + (r.auto_reply_state==='sent' ? 'Accepted by Zoho' : r.auto_reply_state==='claimed' || r.auto_reply_state==='unknown' ? 'Check Zoho Sent before any retry' : r.auto_reply_state) + (r.auto_reply_error ? ' · '+r.auto_reply_error : '')) : null,
+    alternateReview(r),
     r.original_body ? el('details', {}, el('summary', { class: 'muted small' }, 'Original email'),
       r.original_subject ? el('div', { class: 'small' }, el('b', {}, r.original_subject)) : null,
       savedEmail(r.original_body)) : null,
     el('details', {}, el('summary', { class: 'muted small' }, 'Reply text'), el('pre', {}, r.body || '')),
     r.suggested_reply ? el('div', {},
-      el('h3', {}, 'Suggested reply (never auto-sent)'),
+      el('h3', {}, r.auto_reply_state==='sent' ? 'Automatically sent reply' : 'Suggested reply (review before sending)'),
       el('pre', {}, r.suggested_reply),
-      el('button', { onclick: async () => {
+      r.auto_reply_state === 'sent' || r.auto_reply_state === 'claimed' || r.auto_reply_state === 'unknown' ? null : el('button', { onclick: async () => {
         try { await navigator.clipboard.writeText(r.suggested_reply); toast('Copied - paste into Zoho Mail'); }
         catch { toast('Copy failed', true); }
       } }, 'Copy reply')) : null,
@@ -1140,6 +1142,12 @@ async function loadReplies() {
   )));
 }
 
+function alternateReview(r) {
+  let contacts=[];
+  try { contacts = typeof r.alternate_contacts === 'string' ? JSON.parse(r.alternate_contacts) : (r.alternate_contacts || []); } catch {}
+  return Array.isArray(contacts) && contacts.length ? el('div', {class:'warning small'},
+    'Alternative contacts (review only; not enrolled): ' + contacts.join(', ') + '. Check return date and previous correspondence before sending.') : null;
+}
 function nextStepCard(r) {
   return el('div', { class: 'card' },
     el('div', { class: 'row' },

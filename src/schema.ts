@@ -1,3 +1,4 @@
+import replyMigration from '../migrations/0013_controlled_replies.sql';
 import autopilotMigration from '../migrations/0012_autopilot.sql';
 import type { Env } from './env';
 import type { ProspectSegment } from './services/leadSegmentation';
@@ -222,6 +223,7 @@ async function applyRequiredSchema(env: Env): Promise<void> {
 export async function ensureDraftingSchema(env: Env): Promise<void> {
   readiness ??= applyRequiredSchema(env).then(async () => {
     await env.DB.exec(formatD1ExecScript(autopilotMigration));
+    await env.DB.exec(formatD1ExecScript(replyMigration));
   }).catch((error) => {
     readiness = null;
     throw error;
