@@ -3,7 +3,7 @@ import { AiError } from './ai/client';
 import { handleAiModelPost, handleAiModelsGet, handleAiPreview } from './ai/settings';
 import { handleOutreachSettingsGet, handleOutreachSettingsPost } from './services/outreachSettings';
 import { clearDemo, getWorkspaceProfile, handleOnboardingGet, handleWorkspaceProfileGet, handleWorkspaceProfilePut, seedDemo } from './services/workspaceProfile';
-import { isAuthorized } from './auth';
+import { isAuthorized, safeEqualStrings } from './auth';
 import type { Env } from './env';
 import { HttpError, jsonResponse, readJson } from './http';
 import { getLead, handleLeadGet, handleLeadPatch, handleLeadsList, handleLeadsPost } from './leads';
@@ -197,6 +197,11 @@ export default {
       }
       if (url.pathname === '/replies/ingest') {
         if (request.method !== 'POST') throw new HttpError(405, 'Method not allowed');
+        const supplied=request.headers.get('x-n8n-webhook-secret') ?? '';
+        if (!env.N8N_WEBHOOK_SECRET || !supplied || !(await safeEqualStrings(supplied,env.N8N_WEBHOOK_SECRET))) {
+          return jsonResponse({ok:false,error:'Unauthorized'},401);
+        }
+        await ensureDraftingSchema(env);
         return await handleReplyIngest(request, env);
       }
       if (url.pathname === '/admin/replies/debug') {

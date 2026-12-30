@@ -17,12 +17,14 @@ import {
   salesStageFor,
   type ReplyNextAction,
 } from './services/nextStepPlanner';
-import { addSuppression, isSuppressed } from './suppression';
+import { addSuppression } from './suppression';
 import { recordSequenceEvent } from './services/campaigns';
 import type { LeadRow, MessageRow, ReplyMatchStatus } from './types';
 import { detectReplyOptOut, domainOf, latestReplyText, looksLikeHardBounce } from './util/text';
 import { getWorkspaceProfile } from './services/workspaceProfile';
 import { getOutreachSettings } from './services/outreachSettings';
+import { automaticSubject, explicitInterest, dispatchControlledReply, recordAlternateContacts, coveraInterestReply } from './services/controlledReply';
+import { internetId, resolveOutboundInternetId } from './zoho';
 import { readDraftMessagingSnapshot, readDraftWorkspaceSnapshot } from './services/draftSnapshot';
 
 export { nextActionFor } from './services/nextStepPlanner';
@@ -154,27 +156,41 @@ async function leadForOutbound(env: Env, outbound: MessageRow | null): Promise<L
 
 async function matchReply(env: Env, payload: ReplyPayload): Promise<MatchResult> {
   let outbound = await outboundByProviderId(env, headerIds(payload.messageId));
-  if (outbound) return { lead: await leadForOutbound(env, outbound), outbound, status: 'matched_by_message_id' };
+  if (outbound && outbound.to_email?.toLowerCase() === payload.fromEmail) return { lead: await leadForOutbound(env, outbound), outbound, status: 'matched_by_message_id' };
 
   outbound = await outboundByProviderId(env, [
     ...headerIds(payload.inReplyTo),
     ...headerIds(payload.references),
   ]);
-  if (outbound) return { lead: await leadForOutbound(env, outbound), outbound, status: 'matched_by_in_reply_to' };
+  if (outbound && outbound.to_email?.toLowerCase() === payload.fromEmail) return { lead: await leadForOutbound(env, outbound), outbound, status: 'matched_by_in_reply_to' };
 
   outbound = await env.DB.prepare(
     `SELECT m.* FROM messages m JOIN leads l ON l.id = m.lead_id
-     WHERE m.direction = 'outbound' AND m.status = 'sent' AND l.email = ?1
+     WHERE m.direction = 'outbound' AND m.status = 'sent' AND l.email = ?1 AND m.to_email = ?1
      ORDER BY m.sent_at DESC LIMIT 1`
   ).bind(payload.fromEmail).first<MessageRow>();
-  if (outbound) return { lead: await leadForOutbound(env, outbound), outbound, status: 'matched_by_sender_email' };
+  if (outbound) {
+    const lead=await leadForOutbound(env,outbound);
+    const testAllowed=env.AUTO_REPLY_MODE==='test' && payload.fromEmail===env.AUTO_REPLY_TEST_RECIPIENT?.toLowerCase();
+    if (lead && (testAllowed || env.AUTO_REPLY_MODE==='live') && /^\d{1,25}$/.test(outbound.zoho_message_id??'') &&
+        explicitInterest(latestReplyText(payload.body)) && internetId(payload.inReplyTo) &&
+        outbound.from_email?.toLowerCase()===env.FROM_EMAIL?.toLowerCase()) {
+      try {
+        const rfc=await resolveOutboundInternetId(env,outbound.zoho_message_id!,env.FROM_EMAIL.toLowerCase(),payload.fromEmail);
+        if (rfc && rfc===internetId(payload.inReplyTo)) {
+          return {lead,outbound:{...outbound,zoho_message_id:rfc},status:'matched_by_in_reply_to'};
+        }
+      } catch { /* provider unavailable: leave it for human review */ }
+    }
+    return {lead, outbound, status:'matched_by_sender_email'};
+  }
 
   outbound = await env.DB.prepare(
     `SELECT m.* FROM messages m JOIN leads l ON l.id = m.lead_id
      WHERE m.direction = 'outbound' AND m.status = 'sent' AND l.domain = ?1
      ORDER BY m.sent_at DESC LIMIT 1`
   ).bind(domainOf(payload.fromEmail)).first<MessageRow>();
-  if (outbound) return { lead: await leadForOutbound(env, outbound), outbound, status: 'matched_by_sender_domain' };
+  if (outbound) return { lead: null, outbound: null, status: 'matched_by_sender_domain' };
 
   return { lead: null, outbound: null, status: 'unmatched' };
 }
@@ -226,16 +242,16 @@ export async function handleReplyIngest(request: Request, env: Env): Promise<Res
     await updateIngestLog(env, logId, { classificationStatus: 'failed', error: 'Invalid JSON payload' });
     return jsonResponse({ ok: false, error: 'Invalid JSON payload', ingest_id: logId }, 400);
   }
-  return processReply(body, env, logId);
+  return processReply(body, env, logId, true);
 }
 
 /** Backward-compatible dashboard/API ingress. The /api route already checks its bearer token. */
 export async function handleReplyPost(body: Record<string, unknown>, env: Env): Promise<Response> {
   const logId = await createIngestLog(env, body, 'authorized');
-  return processReply(body, env, logId);
+  return processReply(body, env, logId, false);
 }
 
-async function processReply(body: Record<string, unknown>, env: Env, logId: string): Promise<Response> {
+async function processReply(body: Record<string, unknown>, env: Env, logId: string, trustedIngress: boolean): Promise<Response> {
   try {
     const payload = parsePayload(body);
     if (payload.messageId) {
@@ -256,7 +272,7 @@ async function processReply(body: Record<string, unknown>, env: Env, logId: stri
     }
 
     const match = await matchReply(env, payload);
-    const replyText = latestReplyText(payload.body) || payload.body;
+    const replyText = latestReplyText(payload.body);
     let classification: Classification = 'unclear';
     let confidence = 0;
     let summary = match.lead ? 'AI classification unavailable; review manually.' : 'Reply could not be matched; review manually.';
@@ -269,7 +285,19 @@ async function processReply(body: Record<string, unknown>, env: Env, logId: stri
       classification = optOut === 'not_interested' ? 'not_interested' : 'remove_me';
       confidence = 1;
       summary = optOut === 'complaint' ? 'Complaint or spam report; suppress immediately.' : 'Direct opt-out request.';
-    } else {
+    } else if (/^\s*(?:automatic reply|auto(?:matic)?[- ]?response|out of (?:the )?office|away from (?:the )?office)\b/i.test(payload.subject)) {
+      classification = 'out_of_office';
+      confidence = 1;
+      summary = 'Automatic absence notice; check return date and alternative contacts before follow-up.';
+    } else if (automaticSubject(payload.subject)) {
+      classification = 'bounce_or_auto_reply';
+      confidence = 1;
+      summary = 'Automatic delivery or response notice; no automatic reply.';
+    } else if (match.lead && /^re:/i.test(payload.subject) && explicitInterest(replyText)) {
+      classification = 'positive_interest';
+      confidence = 1;
+      summary = 'Clear affirmative response to the existing outreach.';
+    } else if (replyText) {
       try {
         model = await activeAiModel(env);
         const result = await runJson(
@@ -307,7 +335,11 @@ async function processReply(body: Record<string, unknown>, env: Env, logId: stri
       workspace,
       settings,
     });
-    const nextAction = replyPlan.next_action;
+    const nextAction = (classification === 'out_of_office' || classification === 'referral_to_colleague') && match.lead
+      ? 'manual_review' : replyPlan.next_action;
+    if (classification === 'positive_interest' && workspace.businessName === 'Covera Tech Limited' && match.lead && match.outbound) {
+      replyPlan.suggested_reply = coveraInterestReply(match.lead, match.outbound) ?? replyPlan.suggested_reply;
+    }
     const inboundId = crypto.randomUUID();
     await env.DB.prepare(
       `INSERT INTO messages
@@ -344,13 +376,25 @@ async function processReply(body: Record<string, unknown>, env: Env, logId: stri
       error: classificationError,
     });
 
+    let alternatives: string[] = [];
     if (match.lead) {
       await applyReplyOutcome(env, match.lead, inboundId, classification, nextAction, replyText, optOut);
+      if (classification === 'out_of_office' || classification === 'referral_to_colleague') {
+        alternatives = await recordAlternateContacts(env,match.lead,inboundId,classification,replyText);
+      }
+    }
+    const automatic = await dispatchControlledReply(env,{
+      lead:match.lead,outbound:match.outbound,inboundId,matchStatus:match.status,
+      fromEmail:payload.fromEmail,subject:payload.subject,replyText,messageId:payload.messageId,inReplyTo:payload.inReplyTo,
+      classification,confidence,workspaceBusiness:workspace.businessName,trustedIngress,
+    });
+    if (automatic.state !== 'off' && automatic.state !== 'sent' && match.lead && classification==='positive_interest') {
+      await recordEvent(env.DB,match.lead.id,'automatic_reply_held',{inbound_id:inboundId,state:automatic.state,reason:automatic.reason});
     }
 
     const message = await env.DB.prepare('SELECT * FROM messages WHERE id = ?1').bind(inboundId).first<MessageRow>();
     if (!message) throw new HttpError(500, 'Reply insert failed');
-    return jsonResponse(replyEnvelope(match.lead, message, false, match.status));
+    return jsonResponse({ ...replyEnvelope(match.lead, message, false, match.status), automatic_reply:automatic, alternate_contacts:alternatives });
   } catch (error) {
     await updateIngestLog(env, logId, {
       classificationStatus: 'failed',
@@ -398,7 +442,7 @@ async function applyReplyOutcome(
     status = 'asked_for_more_info';
   } else if (classification === 'referral_to_colleague') {
     status = 'referred';
-    await createReferredLead(env, lead, replyBody, messageId);
+    // Alternate recipients are review-only and never silently enrolled in an outreach sequence.
   } else if (classification === 'not_now') {
     status = 'not_now';
   } else if (classification === 'out_of_office' || classification === 'bounce_or_auto_reply') {
@@ -426,26 +470,6 @@ async function applyReplyOutcome(
   await recordEvent(env.DB, lead.id, 'status_changed', { to: status, sales_stage: salesStage, by: 'reply_classification' });
 }
 
-async function createReferredLead(env: Env, originalLead: LeadRow, replyBody: string, sourceMessageId: string): Promise<void> {
-  const candidates = replyBody.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) ?? [];
-  const email = candidates.map((value) => value.toLowerCase()).find(
-    (value) => value !== originalLead.email
-      && value !== env.FROM_EMAIL.toLowerCase()
-      && value !== env.OUTREACH_CC_EMAIL.toLowerCase()
-      && isValidEmail(value)
-  );
-  if (!email || await isSuppressed(env.DB, email, domainOf(email))) return;
-  const id = crypto.randomUUID();
-  const result = await env.DB.prepare(
-    `INSERT OR IGNORE INTO leads (id, email, domain, company, industry, source, status, notes)
-     VALUES (?1, ?2, ?3, ?4, ?5, 'referral', 'new', ?6)`
-  ).bind(id, email, domainOf(email), originalLead.company, originalLead.industry, `Referral from reply ${sourceMessageId}`).run();
-  if ((result.meta.changes ?? 0) > 0) {
-    await recordEvent(env.DB, id, 'created', { source: 'referral' });
-    await recordEvent(env.DB, originalLead.id, 'referral_created', { referred_lead_id: id });
-  }
-}
-
 export async function handleRepliesList(url: URL, env: Env): Promise<Response> {
   const classification = normalizeText(url.searchParams.get('classification'), 40);
   const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 50, 1), 200);
@@ -459,9 +483,12 @@ export async function handleRepliesList(url: URL, env: Env): Promise<Response> {
             l.last_name AS lead_last_name, l.email AS lead_email, l.segment AS lead_segment,
             l.sales_stage AS lead_sales_stage,
             log.match_status,
+            dispatch.state AS auto_reply_state, dispatch.error_code AS auto_reply_error,
+            (SELECT json_group_array(a.email) FROM reply_alternates a WHERE a.inbound_id=m.id) AS alternate_contacts,
             original.subject AS original_subject, original.body AS original_body
      FROM messages m
      LEFT JOIN leads l ON l.id = m.lead_id
+     LEFT JOIN reply_dispatches dispatch ON dispatch.inbound_id=m.id
      LEFT JOIN reply_ingest_logs log ON log.id = (
        SELECT id FROM reply_ingest_logs WHERE inbound_message_id=m.id ORDER BY payload_received_at ASC LIMIT 1
      )
