@@ -24,6 +24,7 @@ import { detectReplyOptOut, domainOf, latestReplyText, looksLikeHardBounce } fro
 import { getWorkspaceProfile } from './services/workspaceProfile';
 import { getOutreachSettings } from './services/outreachSettings';
 import { automaticSubject, explicitInterest, dispatchControlledReply, recordAlternateContacts, coveraInterestReply } from './services/controlledReply';
+import { effectiveReplyEnv } from './services/replyTestSettings';
 import { internetId, resolveOutboundInternetId } from './zoho';
 import { readDraftMessagingSnapshot, readDraftWorkspaceSnapshot } from './services/draftSnapshot';
 
@@ -254,6 +255,7 @@ export async function handleReplyPost(body: Record<string, unknown>, env: Env): 
 async function processReply(body: Record<string, unknown>, env: Env, logId: string, trustedIngress: boolean): Promise<Response> {
   try {
     const payload = parsePayload(body);
+    env = await effectiveReplyEnv(env);
     if (payload.messageId) {
       const duplicate = await existingInbound(env, payload.messageId);
       if (duplicate) {

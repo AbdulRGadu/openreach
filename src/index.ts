@@ -1,6 +1,7 @@
 import { autopilotStatus, setAutopilot, runAutopilot } from './services/autopilot';
 import { AiError } from './ai/client';
 import { handleAiModelPost, handleAiModelsGet, handleAiPreview } from './ai/settings';
+import { handleReplyTestGet, handleReplyTestPost } from './services/replyTestSettings';
 import { handleOutreachSettingsGet, handleOutreachSettingsPost } from './services/outreachSettings';
 import { clearDemo, getWorkspaceProfile, handleOnboardingGet, handleWorkspaceProfileGet, handleWorkspaceProfilePut, seedDemo } from './services/workspaceProfile';
 import { isAuthorized, safeEqualStrings } from './auth';
@@ -171,6 +172,10 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     if (method === 'POST') return handleOutreachSettingsPost(await readJson(request), env.DB, env, workspace.businessName);
   }
 
+  if (resource === 'admin' && id === 'replies' && action === 'test-settings') {
+    if (method === 'GET') return handleReplyTestGet(env);
+    if (method === 'POST') return handleReplyTestPost(env,await readJson(request));
+  }
   if (resource === 'admin' && id === 'replies' && action === 'debug' && method === 'GET') {
     return handleRepliesDebug(env);
   }
@@ -190,7 +195,7 @@ export default {
     try {
       if (url.pathname === '/health') {
         await ensureDraftingSchema(env);
-        return jsonResponse({ ok: true, service: 'outreach-studio', schema: 'ready' });
+        return jsonResponse({ ok: true, service: 'outreach-studio', schema: 'ready', reply_workflow: 'controlled-v1' });
       }
       if (url.pathname === '/unsubscribe') {
         return await handleUnsubscribe(request, env);

@@ -113,3 +113,17 @@ test('strict affirmative language rejects requests, quoted content, and negotiat
   for (const s of ['Yes, but not now','yes what is the price?','No','yes please unsubscribe','> Yes','Please contact a@other.example','Yes\nAlso arrange a call']) assert.equal(explicitInterest(s),false,s);
 });
 test('Zoho IDs preserve all decimal digits',()=>assert.equal(parseZohoJson('{"messageId":'+id+'}').messageId,id));
+test('admin test mode is explicit, expires and cannot enable live',async()=>{
+  const f=fixture();try{
+    const {handleReplyTestPost,effectiveReplyEnv}=await import('../src/services/replyTestSettings.ts');
+    f.env.AUTO_REPLY_MODE='off';
+    await assert.rejects(()=>handleReplyTestPost(f.env,{mode:'live',authorize:true}),/Only off or single-inbox/);
+    await assert.rejects(()=>handleReplyTestPost(f.env,{mode:'test',email:sender,confirmEmail:'incorrect@prospect.example',authorize:true}),/Confirm the exact/);
+    const result=await handleReplyTestPost(f.env,{mode:'test',email:sender,confirmEmail:sender,authorize:true});
+    assert.equal((await result.json()).mode,'test');
+    assert.equal((await effectiveReplyEnv(f.env)).AUTO_REPLY_TEST_RECIPIENT,sender);
+    f.sql.prepare("UPDATE config SET value=? WHERE key='controlled_reply_test'").run(JSON.stringify({mode:'test',email:sender,expiresAt:Date.now()-100}));
+    assert.equal((await effectiveReplyEnv(f.env)).AUTO_REPLY_MODE,'off');
+    await handleReplyTestPost(f.env,{mode:'off'});assert.equal((await effectiveReplyEnv(f.env)).AUTO_REPLY_MODE,'off');
+  }finally{f.sql.close();}
+});

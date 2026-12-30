@@ -187,8 +187,18 @@
         </select>
         <button id="replies-refresh" class="primary">Filter</button>
       </div>
+      <details id="reply-test-card" class="card">
+        <summary>Controlled reply test</summary>
+        <p class="muted small">Enable a two-hour test for one consenting email address. No other lead receives an automatic response. Live mode cannot be enabled here.</p>
+        <div class="toolbar">
+          <input id="reply-test-email" type="email" placeholder="Your test inbox" aria-label="Consenting test inbox">
+          <button id="reply-test-enable" class="primary">Enable test</button>
+          <button id="reply-test-disable">Turn off</button>
+          <span id="reply-test-state" class="muted small"></span>
+        </div>
+      </details>
       <h2>Recent opportunities</h2>
-      <p class="muted small">Positive replies stay human-controlled. No reply is sent automatically.</p>
+      <p class="muted small">Automatic interest replies are off unless explicitly enabled. Ambiguous replies and alternative contacts remain for human review.</p>
       <div id="next-steps"></div>
       <h2>All replies</h2>
       <div id="replies-list"></div>
@@ -1097,7 +1107,27 @@ async function openDraft(messageId) {
 
 /* ---------- Replies tab ---------- */
 
+async function refreshReplyTest() {
+  if (preview) { $('#reply-test-card').classList.add('hidden'); return; }
+  try {
+    const r=await api('/admin/replies/test-settings');
+    $('#reply-test-state').textContent=(r.mode==='test'?'Test enabled for '+r.testEmail:r.mode==='live'?'Live mode':'Off')+(r.dryRun?' · Delivery dry run':'');
+    if(r.testEmail) $('#reply-test-email').value=r.testEmail;
+  } catch(e) { $('#reply-test-state').textContent=e.message; }
+}
+async function changeReplyTest(mode) {
+  const email=$('#reply-test-email').value.trim().toLowerCase();
+  if(mode==='test'&&(!email||!confirm('Enable automatic reply ONLY to '+email+' for two hours? Confirm you own or have permission to use this inbox.'))) return;
+  try {
+    await api('/admin/replies/test-settings',{method:'POST',body:{mode,email,confirmEmail:email,authorize:true}});
+    toast(mode==='test'?'Controlled test enabled':'Automatic replies turned off');
+    await refreshReplyTest();
+  } catch(e) { toast(e.message,true); }
+}
+$('#reply-test-enable').addEventListener('click',()=>changeReplyTest('test'));
+$('#reply-test-disable').addEventListener('click',()=>changeReplyTest('off'));
 async function loadReplies() {
+  await refreshReplyTest();
   const params = new URLSearchParams();
   const cls = $('#r-class').value;
   if (cls) params.set('classification', cls);
